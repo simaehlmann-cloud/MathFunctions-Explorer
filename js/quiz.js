@@ -63,7 +63,7 @@ function cleanText(v, max) {
 }
 
 function sanitizeValues(form, raw) {
-  const d = FUNCTIONS[form];
+  const d = Object.hasOwn(FUNCTIONS, form) ? FUNCTIONS[form] : null;
   if (!d || !raw || typeof raw !== 'object') return null;
   const out = {};
   for (const p of d.params) {
@@ -115,7 +115,7 @@ function sanitizeTask(raw) {
     return { type, question, options, correct };
   }
 
-  const form = typeof raw.form === 'string' && FUNCTIONS[raw.form] ? raw.form : null;
+  const form = typeof raw.form === 'string' && Object.hasOwn(FUNCTIONS, raw.form) ? raw.form : null;
   if (!form) return null;
   const values = sanitizeValues(form, raw.values);
   if (!values) return null;
@@ -756,7 +756,7 @@ function loadProgress() {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     const out = {};
     for (const [cat, e] of Object.entries(raw)) {
-      if (!CATEGORY_FORMS[cat] || !e || typeof e !== 'object') continue;
+      if (!Object.hasOwn(CATEGORY_FORMS, cat) || !e || typeof e !== 'object') continue;
       const n = Math.max(0, Math.min(Number(e.n) || 0, 1e6));
       const ok = Math.max(0, Math.min(Number(e.ok) || 0, n));
       const best = Math.max(0, Math.min(Number(e.best) || 0, 1e7));
@@ -793,7 +793,73 @@ function noteBest(cat, points) {
   return true;
 }
 const bestOf = (cat) => loadProgress()[cat]?.best ?? 0;
-function resetProgress() { try { localStorage.removeItem(PROGRESS_KEY); } catch {} }
+const SKILL_KEY = 'mfe:skills:v1';
+function loadSkills() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SKILL_KEY) || '{}');
+    const out = {};
+    for (const [form, types] of Object.entries(raw || {})) {
+      if (!Object.hasOwn(FUNCTIONS, form) || !types || typeof types !== 'object') continue;
+      for (const type of RANDOM_TYPES) {
+        const e = types[type];
+        if (!e || !Number.isFinite(e.n) || !Number.isFinite(e.ok) || e.n <= 0) continue;
+        const n = Math.min(10000, Math.max(1, Math.floor(e.n)));
+        (out[form] ??= {})[type] = { n, ok: clamp(e.ok, 0, n) };
+      }
+    }
+    return out;
+  } catch { return {}; }
+}
+function noteSkill(form, type, mark) {
+  if (!Object.hasOwn(FUNCTIONS, form) || !RANDOM_TYPES.includes(type)) return;
+  const data = loadSkills(), e = (data[form] ??= {})[type] ??= { n: 0, ok: 0 };
+  // Bounded history; half credit reflects a successful second attempt.
+  if (e.n >= 100) { e.n *= 0.9; e.ok *= 0.9; e.n = Math.round(e.n); }
+  e.n++; e.ok += mark === true ? 1 : mark === 'half' ? 0.5 : 0;
+  try { localStorage.setItem(SKILL_KEY, JSON.stringify(data)); } catch {}
+}
+function resetProgress() { try { localStorage.removeItem(PROGRESS_KEY); localStorage.removeItem(SKILL_KEY); } catch {} }
+function skillRows(data = loadSkills()) {
+  const rows = [];
+  for (const [form, types] of Object.entries(data)) {
+    const cat = FUNCTIONS[form]?.category;
+    if (!cat || !licence.has('cat.' + cat)) continue;
+    for (const [type, e] of Object.entries(types)) rows.push({ form, cat, type, ...e });
+  }
+  return rows.sort((a,b) => a.ok/a.n - b.ok/b.n);
+}
+function renderSkills() {
+  const box = $('#skill-list'); box.replaceChildren();
+  const rows = skillRows();
+  if (!rows.length) { const li = document.createElement('li'); li.textContent = t('quiz.progressNone'); box.append(li); }
+  for (const e of rows) {
+    const li = document.createElement('li');
+    li.textContent = `${t('cat.'+e.cat)} · ${eqText(e.form, defaultValues(e.form))} · ${t('type.'+e.type)} · ${Math.round(100*e.ok/e.n)}% (${e.n})`;
+    box.append(li);
+  }
+  $('#skill-recommend').textContent = rows.length ? t('adaptive.recommend', { cat: t('cat.'+rows[0].cat), type: t('type.'+rows[0].type) }) : t('adaptive.new');
+}
+function taskKey(task) {
+  return JSON.stringify([task.type,task.form,task.values,task.x0,task.what,task.statement]);
+}
+function adaptiveQuiz(category, count=10, data=loadSkills()) {
+  count=clamp(Math.round(Number(count)||10),1,MAX_TASKS);
+  const cats = category ? [category] : Object.keys(CATEGORY_FORMS);
+  const forms = cats.filter(c=>Object.hasOwn(CATEGORY_FORMS,c) && licence.has('cat.'+c)).flatMap(c=>CATEGORY_FORMS[c] || []);
+  const types = licence.has('practice') ? RANDOM_TYPES : ['match','value'];
+  const candidates = forms.flatMap(form=>types.map(type=>({form,type, weight: 0.25 + 2*(1-(data[form]?.[type]?.ok ?? 1)/( (data[form]?.[type]?.n ?? 0)+2))})));
+  if (!candidates.length) return null;
+  const tasks=[], seen=new Set();
+  for(let tries=0; tasks.length<count && tries<count*100; tries++) {
+    let x=Math.random()*candidates.reduce((a,c)=>a+c.weight,0);
+    const c=candidates.find(c=>(x-=c.weight)<0) || candidates.at(-1);
+    const e=data[c.form]?.[c.type];
+    const difficulty=e?.n>=4 && e.ok/e.n>=0.8 ? 'advanced' : e?.n>=4 && e.ok/e.n<0.5 ? 'easy' : 'normal';
+    const task=randomTask(c.type,c.form,difficulty);
+    if(task && !seen.has(taskKey(task))) {seen.add(taskKey(task));tasks.push(task);}
+  }
+  return tasks.length===count ? {id:uid(),title:t('adaptive.title'),created:Date.now(),tasks} : null;
+}
 
 /* Die Formen, die in der aktuellen Ausgabe zur Verfuegung stehen. */
 function allowedForms() {
@@ -1153,19 +1219,22 @@ function openTeacher() {
     if (!licence.has('cat.' + cat)) continue;
     const o = document.createElement('option'); o.value = cat; o.textContent = t('cat.' + cat); sel.append(o);
   }
-  teacherDraft = null; $('#teacher-preview').hidden = true; host.showScreen('teacher');
+  teacherDraft = null; $('#teacher-preview').hidden = true; $('#teacher-settings').open=true; host.showScreen('teacher');
 }
 function generateTeacher() {
   const cat = $('#teacher-category').value;
   if (!licence.has('quizBuilder') || !licence.has('randomQuiz') || !licence.has('cat.' + cat)) { proHint(); return; }
   const count = clamp(Math.round(Number($('#teacher-count').value) || 10), 3, MAX_TASKS);
-  teacherDraft = buildRandomQuiz(cat, count, QUIZ_PRESETS[$('#teacher-level').value] || QUIZ_PRESETS.mixed);
+  teacherDraft = buildRandomQuiz(cat, count, QUIZ_PRESETS[$('#teacher-level').value] || QUIZ_PRESETS.mixed, $('#teacher-difficulty').value);
   $('#teacher-preview').hidden = !teacherDraft;
   if (!teacherDraft) { toast(t('quiz.rndFail')); return; }
   teacherDraft.title = cleanText($('#teacher-name').value, MAX_TITLE) || teacherDraft.title;
   $('#teacher-preview-title').textContent = teacherDraft.title;
   const list = $('#teacher-preview-list'); list.replaceChildren();
   for (const row of worksheetRows(teacherDraft)) { const li = document.createElement('li'); li.textContent = row.question; list.append(li); }
+  $('#teacher-settings').open=false;
+  $('#teacher-preview-title').focus({preventScroll:true});
+  $('#teacher-preview').scrollIntoView?.({block:'nearest'});
 }
 function openList() {
   $('#random-panel').hidden = true;
@@ -1194,7 +1263,7 @@ function worksheetRows(quiz) {
         answer = t(task.answer ? 'quiz.true' : 'quiz.false'); break;
       case 'readoff': question = `${t('teacher.read')} ${t('poi.' + task.what)}`; graph = true;
         if (task.what === 'yint') { const y = d.f(0, task.values); answer = Number.isFinite(y) ? mfmt(y, 6) : t('teacher.undefined'); }
-        else if (task.what === 'vertex') { const v = d.vertex(task.values); answer = v ? `(${mfmt(v.x, 6)} | ${mfmt(v.y, 6)})` : t('teacher.undefined'); }
+        else if (task.what === 'vertex') { const v = d.vertex?.(task.values); answer = v ? `(${mfmt(v.x, 6)} | ${mfmt(v.y, 6)})` : t('teacher.undefined'); }
         else { const v = task.view || viewFor(task.form); const roots = findZeros(x => d.f(x, task.values), v.xMin, v.xMax); answer = roots.length ? roots.map(x => mfmt(x, 6)).join('; ') : t('quiz.noRoot'); }
         break;
       default: throw new Error('Unsupported worksheet task');
@@ -1211,21 +1280,95 @@ function worksheetHtml(quiz, solutions, imageFor = () => '') {
     if (!solutions && r.graph && !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image)) throw new Error('Missing graph');
     return `<section><h2>${i + 1}. ${e(solutions ? t('teacher.answer') : r.question)}</h2>${solutions ? `<p>${e(r.answer)}</p>` : `${image ? `<img alt="${e(t('a11y.canvas'))}" src="${image}">` : ''}${r.options.length ? `<ul>${r.options.map(o => `<li>□ ${e(o)}</li>`).join('')}</ul>` : '<div class="lines"></div>'}`}</section>`;
   }).join('');
-  return `<!doctype html><html lang="${MFE.i18n.lang === 'en' ? 'en' : 'de'}"><meta charset="utf-8"><title>${e(title)}</title><style>@page{size:A4;margin:16mm}body{font:15px system-ui,sans-serif;color:#111;max-width:180mm;margin:auto;padding:12px}h1{font-size:23px}h2{font-size:16px}section{break-inside:avoid;border-top:1px solid #bbb;padding:8px 0}img{width:100%;max-width:105mm;display:block}ul{list-style:none;padding-left:0}.lines{height:45px;border-bottom:1px solid #bbb}footer{margin-top:20px;font-size:12px}</style><h1>${e(title)}</h1>${solutions ? '' : `<p>${e(t('print.name'))}: ____________________ &nbsp; ${e(t('print.date'))}: __________</p>`}<p>${e(t('teacher.round'))}</p>${rows}<footer>MathFunctions Explorer</footer></html>`;
+  return `<!doctype html><html lang="${MFE.i18n.lang === 'en' ? 'en' : 'de'}"><meta charset="utf-8"><title>${e(title)}</title><style>@page{size:A4;margin:16mm}body{font:15px system-ui,sans-serif;color:#111;max-width:180mm;margin:auto;padding:12px}h1{font-size:23px}h2{font-size:16px}section{break-inside:avoid;border-top:1px solid #bbb;padding:8px 0}img{width:100%;max-width:105mm;display:block}ul{list-style:none;padding-left:0}.lines{height:45px;border-bottom:1px solid #bbb}footer{margin-top:20px;font-size:12px}</style><h1>${e(title)}</h1>${solutions ? '' : `<p>${e(t('print.name'))} ____________________ &nbsp; ${e(t('print.date'))} __________</p>`}<p>${e(t('teacher.round'))}</p>${rows}<footer>MathFunctions Explorer</footer></html>`;
+}
+// A4 PDF made locally from high-resolution page canvases. No external library,
+// no print dialog required, and no user content interpreted as markup.
+function pdfFromJpegs(pages) {
+  if (!pages.length) throw new Error('Empty PDF');
+  const encoder = new TextEncoder(), chunks = [], offsets = [0]; let length=0;
+  const put = data => { const bytes=typeof data==='string'?encoder.encode(data):data; chunks.push(bytes); length+=bytes.length; };
+  const object = (id, body, bytes) => {
+    offsets[id]=length; put(`${id} 0 obj\n${body}`);
+    if(bytes) { put('\nstream\n'); put(bytes); put('\nendstream'); }
+    put('\nendobj\n');
+  };
+  put('%PDF-1.4\n');
+  object(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  object(2,`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_,i)=>`${3+i*3} 0 R`).join(' ')}] >>`);
+  for(const [i,p] of pages.entries()) {
+    if(!Number.isInteger(p.width)||!Number.isInteger(p.height)||p.width<1||p.height<1||p.bytes[0]!==255||p.bytes[1]!==216) throw new Error('Invalid JPEG');
+    const id=3+i*3;
+    object(id,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${id+1} 0 R >> >> /Contents ${id+2} 0 R >>`);
+    object(id+1,`<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>`,p.bytes);
+    const drawing=encoder.encode('q 595.28 0 0 841.89 0 0 cm /Im0 Do Q');
+    object(id+2,`<< /Length ${drawing.length} >>`,drawing);
+  }
+  const xref=length; put(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
+  for(const offset of offsets.slice(1)) put(`${String(offset).padStart(10,'0')} 00000 n \n`);
+  put(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(chunks,{type:'application/pdf'});
+}
+function worksheetPdf(quiz, solutions) {
+  const W=1240,H=1754,M=92, right=W-M, bottom=H-105, pages=[];
+  let canvas,ctx,y,page=0;
+  const font=(size=29,bold=false)=>{ctx.font=`${bold?'600':'400'} ${size}px system-ui, sans-serif`;};
+  function lines(text,width) {
+    const result=[]; let current='';
+    for(const word of String(text).split(/\s+/)) {
+      if(current && ctx.measureText(current+' '+word).width>width) { result.push(current); current=''; }
+      if(ctx.measureText(word).width>width) {
+        if(current) {result.push(current);current='';}
+        let piece=''; for(const ch of word) {if(piece&&ctx.measureText(piece+ch).width>width){result.push(piece);piece='';}piece+=ch;} current=piece;
+      } else current+=(current?' ':'')+word;
+    }
+    if(current)result.push(current);return result.length?result:[''];
+  }
+  function savePage(){
+    font(22);ctx.fillStyle='#444';ctx.fillText(`MathFunctions Explorer  ·  ${page}`,M,H-55);
+    const data=canvas.toDataURL('image/jpeg',0.92).split(',')[1];
+    pages.push({width:W,height:H,bytes:Uint8Array.from(atob(data),c=>c.charCodeAt(0))});
+    canvas.width=1;canvas.height=1;
+  }
+  function newPage(){
+    if(canvas)savePage(); page++;
+    canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+    ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#111';
+    y=M;font(36,true);for(const l of lines(`${quiz.title} – ${t(solutions?'teacher.solutions':'teacher.sheet')}`,right-M)){ctx.fillText(l,M,y);y+=43;}
+    if(!solutions && page===1){font(26);ctx.fillText(`${t('print.name')} _____________________    ${t('print.date')} __________`,M,y+10);y+=52;}
+    font(24);ctx.fillText(t('teacher.round'),M,y);y+=45;
+  }
+  function ensure(height){if(y+height>bottom)newPage();}
+  function write(text, size=29,bold=false,indent=0){font(size,bold);const wrapped=lines(text,right-M-indent);for(const l of wrapped){ensure(size+12);font(size,bold);ctx.fillStyle='#111';ctx.fillText(l,M+indent,y);y+=size+12;}}
+  newPage();
+  for(const [i,row] of worksheetRows(quiz).entries()){
+    const title=`${i+1}. ${solutions?t('teacher.answer'):row.question}`;
+    font(30,true);const heading=lines(title,right-M).length*42;
+    // Avoid separating the task heading from its graph on different pages.
+    ensure(heading+(row.graph&&!solutions?400:60));
+    ctx.strokeStyle='#bbb';ctx.beginPath();ctx.moveTo(M,y-34);ctx.lineTo(right,y-34);ctx.stroke();
+    write(title,30,true);
+    if(solutions)write(row.answer,29,false,15);
+    else {
+      if(row.graph){
+        const cv=document.createElement('canvas'),g=new Graph(cv);g.bg='#fff';g.setSize(640,380,1);
+        drawScene(g,{curves:[{form:row.task.form,values:row.task.values,color:'--graph'}],activeIndex:0,view:row.task.view||viewFor(row.task.form),opts:BLANK_OPTS,scale:1});
+        ensure(390);ctx.drawImage(cv,M,y,640,380);y+=395;cv.width=1;cv.height=1;
+      }
+      for(const opt of row.options)write(`□  ${opt}`,28,false,15);
+      if(!row.options.length){ensure(72);y+=45;ctx.strokeStyle='#aaa';ctx.beginPath();ctx.moveTo(M,y);ctx.lineTo(right,y);ctx.stroke();y+=20;}
+    }
+    y+=28;
+  }
+  savePage();return pdfFromJpegs(pages);
 }
 function exportWorksheet(quiz, solutions) {
   if (!licence.has('quizBuilder') || !licence.has('export')) { proHint(); return; }
-  const root = document.documentElement;
-  const previous = root.getAttribute('data-theme');
+  const root = document.documentElement, previous = root.getAttribute('data-theme');
   try {
     root.setAttribute('data-theme', 'light'); MFE.colors.clear();
-    const html = worksheetHtml(quiz, solutions, task => {
-      const canvas = document.createElement('canvas'); const g = new Graph(canvas);
-      g.bg = '#ffffff'; g.setSize(640, 380, 2);
-      drawScene(g, { curves: [{ form: task.form, values: task.values, color: '--graph' }], activeIndex: 0, view: task.view || viewFor(task.form), opts: BLANK_OPTS, scale: 1 });
-      return canvas.toDataURL('image/png');
-    });
-    MFE.ui.saveFile(new Blob([html], { type: 'text/html;charset=utf-8' }), solutions ? 'MFE-Loesungen.html' : 'MFE-Arbeitsblatt.html', 'text/html');
+    const pdf = worksheetPdf(quiz, solutions);
+    MFE.ui.saveFile(pdf, solutions ? 'MFE-Loesungen.pdf' : 'MFE-Arbeitsblatt.pdf', 'application/pdf');
   } catch (err) { console.warn('[worksheet]', err); toast(t('msg.exportFail')); }
   finally { if (previous === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', previous); MFE.colors.clear(); }
 }
@@ -1290,9 +1433,29 @@ const player = { quiz: null, index: 0, score: 0, marks: [], locked: false,
 /** Punktzahl kann durch den zweiten Versuch halb sein. */
 const scoreText = (v) => fmt(Math.round(v * 2) / 2, 1);
 
-function startQuiz(quiz, exam = false) {
+let examInterval = null;
+function examExpired() { if (player.exam && player.deadline && Date.now() >= player.deadline) { showSummary(); return true; } return false; }
+function stopExamTimer() { if(examInterval!==null) clearInterval(examInterval); examInterval=null; }
+function onScreen(which) { if(which!=='play') stopExamTimer(); else if(!player.starting && player.exam && !player.completed && player.deadline) runExamTimer(); }
+function runExamTimer() {
+  stopExamTimer();
+  const tick = () => {
+    const left=Math.max(0,Math.ceil((player.deadline-Date.now())/1000));
+    $('#play-timer').textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;
+    if (!left && !player.completed) showSummary();
+  };
+  examInterval=setInterval(tick,250); tick();
+}
+function startQuiz(quiz, exam = false, minutes = 0) {
   if (!quiz || !quiz.tasks.length) { toast(t('quiz.needTask')); return; }
-  player.exam = exam;
+  stopExamTimer();
+  player.exam = !!exam;
+  player.returnToPractice=false; player.returnToTeacher=false;
+  player.completed = false;
+  player.minutes = exam ? clamp(Number(minutes)||0,0,120) : 0;
+  player.deadline = player.minutes ? Date.now()+player.minutes*60000 : 0;
+  $('#play-timer').hidden = !player.deadline;
+  $('#play-score').parentElement.hidden = player.exam;
   player.quiz = quiz;
   player.index = 0;
   player.score = 0;
@@ -1302,9 +1465,12 @@ function startQuiz(quiz, exam = false) {
   }
   $('#btn-play-again').hidden = true;
   $('#btn-play-copy').hidden = true;
+  player.starting=true;
   host.showScreen('play');
   $('#play-title').textContent = quiz.title;
   renderTask();
+  player.starting=false;
+  if(player.deadline) runExamTimer();
 }
 
 function renderTask() {
@@ -1462,7 +1628,7 @@ function drawPlayGraph() {
 const readTol = (target) => MFE.math.tolerance(target);
 
 function checkAnswer() {
-  if (player.locked) return;
+  if (player.locked || examExpired()) return;
   const task = player.quiz.tasks[player.index];
   let ok = false;
   let solution = '';
@@ -1483,7 +1649,7 @@ function checkAnswer() {
       ok = Number.isFinite(given) && Math.abs(given - target) <= readTol(target);
       solution = `${t('poi.yint')}: ${mfmt(target)}`;
     } else if (task.what === 'root') {
-      const v = viewFor(task.form);
+      const v = task.view || viewFor(task.form);
       const roots = findZeros((x) => d.f(x, task.values), v.xMin, v.xMax);
       const given = parseLoose($('#play-answer')?.value, NaN);
       ok = Number.isFinite(given) && roots.some(r => Math.abs(given - r) <= readTol(r));
@@ -1537,7 +1703,7 @@ function checkAnswer() {
  * didaktische Unterschied.
  */
 function answerByClick(correct, solution, clickedEl, correctEl, hint, chosenValues) {
-  if (player.locked) return;
+  if (player.locked || examExpired()) return;
   const opts = $$('#play-body .quiz-opt');
   if (!player.exam && !correct && player.attempt === 0 && opts.length > 2) {
     player.attempt = 1;
@@ -1550,8 +1716,8 @@ function answerByClick(correct, solution, clickedEl, correctEl, hint, chosenValu
     return;
   }
   opts.forEach(b => { b.disabled = true; });
-  correctEl?.classList.add('is-correct');
-  if (!correct) {
+  if (!player.exam) correctEl?.classList.add('is-correct');
+  if (!correct && !player.exam) {
     clickedEl?.classList.add('is-wrong');
     if (chosenValues) { player.wrongValues = chosenValues; drawPlayGraph(); }
   }
@@ -1572,11 +1738,11 @@ function finish(ok, solution, hint) {
   $('#play-score').textContent = scoreText(player.score);
 
   const task = player.quiz.tasks[player.index];
-  if (task.form) noteResult(task.form, mark);
+  if (task.form) { noteResult(task.form, mark); noteSkill(task.form, task.type, mark); }
 
   const fb = $('#play-feedback');
-  fb.className = 'feedback ' + (ok ? 'ok' : 'err');
-  if (ok) {
+  fb.className = player.exam ? 'feedback' : 'feedback ' + (ok ? 'ok' : 'err');
+  if (player.exam) { fb.textContent = t('exam.recorded'); } else if (ok) {
     fb.textContent = mark === 'half' ? t('quiz.halfPoint') : t('quiz.right');
   } else {
     fb.textContent = `${t('quiz.wrong')} ${solution ?? ''} ${hint ?? ''}`.trim();
@@ -1587,6 +1753,7 @@ function finish(ok, solution, hint) {
 }
 
 function nextTask() {
+  if (!player.locked || player.completed || examExpired()) return;
   if (player.index + 1 < player.quiz.tasks.length) {
     player.index++;
     renderTask();
@@ -1596,6 +1763,10 @@ function nextTask() {
 }
 
 function showSummary() {
+  if (player.completed) return;
+  player.completed=true; player.locked=true; stopExamTimer();
+  player.viewCtl?.destroy(); player.viewCtl=null;
+  $('#play-timer').hidden=true; $('#play-score').parentElement.hidden=false;
   const body = $('#play-body');
   body.replaceChildren();
   const n = player.quiz.tasks.length;
@@ -1609,6 +1780,7 @@ function showSummary() {
     li.className = m === true ? 'is-ok' : m === false ? 'is-err' : '';
     const sign = m === 'half' ? '\u00bd ' : '';
     li.textContent = `${sign}${i + 1}. ${taskLabel(task)}`;
+    if (player.exam) { const answer=document.createElement('p'); answer.textContent=`${m===undefined?t('exam.unanswered'):m===true?t('quiz.right'):t('quiz.wrong')} — ${t('teacher.answer')}: ${worksheetRows({tasks:[task]})[0].answer}`; li.append(answer); }
     list.append(li);
   });
 
@@ -1626,7 +1798,7 @@ function showSummary() {
   $('#btn-play-copy').hidden = false;
   // Nur anbieten, wenn es auch etwas zu wiederholen gibt. Halb geloeste
   // Aufgaben zaehlen dabei nicht als falsch - sie wurden ja gefunden.
-  $('#btn-play-wrong').hidden = !player.marks.some(m => m === false);
+  $('#btn-play-wrong').hidden = !player.quiz.tasks.some((_,i)=>player.marks[i] !== true && player.marks[i] !== 'half');
 }
 
 
@@ -1649,15 +1821,23 @@ function safeX(form, vals) {
   return null;
 }
 
-function randomTask(type, form) {
-  const vals = randomValues(form);
+function randomTask(type, form, difficulty = 'normal') {
+  let vals = randomValues(form);
+  if (difficulty !== 'normal') {
+    const complexity = v => Object.values(v).reduce((sum,x)=>sum+Math.abs(x)+(Number.isInteger(x)?0:3),0);
+    for(let i=0;i<8;i++) {
+      const candidate=randomValues(form);
+      if ((difficulty==='easy' && complexity(candidate)<complexity(vals)) || (difficulty==='advanced' && complexity(candidate)>complexity(vals))) vals=candidate;
+    }
+  }
   const d = FUNCTIONS[form];
 
   if (type === 'match') return sanitizeTask({ type, form, values: vals, options: makeDistractors(form, vals, 3) });
   if (type === 'build') return sanitizeTask({ type, form, values: vals });
 
   if (type === 'value') {
-    const x0 = safeX(form, vals);
+    const candidates = (difficulty==='easy' ? [1,-1,2,0] : difficulty==='advanced' ? [-3,4,-2,3,2,1] : [2,-1,3,1,0]).filter(x=>Number.isFinite(d.f(x,vals)) && Math.abs(d.f(x,vals))<1e5);
+    const x0 = candidates.length ? pick(candidates) : safeX(form, vals);
     return x0 === null ? null : sanitizeTask({ type, form, values: vals, x0 });
   }
 
@@ -1698,16 +1878,18 @@ const QUIZ_PRESETS = {
   transfer: ['build', 'readoff', 'truefalse']
 };
 
-function buildRandomQuiz(category, count, types) {
-  const forms = (CATEGORY_FORMS[category] ?? []).filter(f => FUNCTIONS[f]);
+function buildRandomQuiz(category, count, types, difficulty = 'normal') {
+  if (!Object.hasOwn(CATEGORY_FORMS,category) || !Array.isArray(types) || !Number.isInteger(count) || count<1 || count>MAX_TASKS) return null;
+  const forms = CATEGORY_FORMS[category].filter(f => Object.hasOwn(FUNCTIONS,f));
+  types=types.filter(t=>RANDOM_TYPES.includes(t));
   if (!forms.length || !types.length) return null;
-  const tasks = [];
+  const tasks = [], seen=new Set();
   let guard = 0;
-  while (tasks.length < count && guard++ < count * 25) {
-    const task = randomTask(pick(types), pick(forms));
-    if (task) tasks.push(task);
+  while (tasks.length < count && guard++ < count * 100) {
+    const task = randomTask(pick(types), pick(forms), difficulty);
+    if (task && !seen.has(taskKey(task))) {seen.add(taskKey(task));tasks.push(task);}
   }
-  if (!tasks.length) return null;
+  if (tasks.length !== count) return null;
   return {
     id: uid(),
     title: t('quiz.rndTitle', { cat: t('cat.' + category), n: tasks.length }),
@@ -1888,13 +2070,27 @@ function proHint() {
    10 · EREIGNISSE
    ========================================================================== */
 function bind() {
+  $('#btn-adaptive').addEventListener('click', () => {
+    if (!licence.has('randomQuiz')) { proHint(); return; }
+    const cat=FUNCTIONS[host.explorer()?.form]?.category;
+    const q=adaptiveQuiz(cat); if(q) { startQuiz(q); player.returnToPractice=true; } else toast(t('quiz.rndFail'));
+  });
+  $('#skill-box').addEventListener('toggle', renderSkills);
+  $('#btn-practice-exam').addEventListener('click', () => {
+    if (!licence.has('randomQuiz')) { proHint(); return; }
+    const cat=FUNCTIONS[host.explorer()?.form]?.category;
+    if(!cat || !licence.has('cat.'+cat)) { proHint(); return; }
+    const quiz=buildRandomQuiz(cat,10,RANDOM_TYPES);
+    if(!quiz) { toast(t('quiz.rndFail')); return; }
+    startQuiz(quiz,true,10); player.returnToPractice=true;
+  });
   $('#btn-teacher-open').addEventListener('click', openTeacher);
   $('#btn-teacher-library').addEventListener('click', openList);
   $('#btn-teacher-generate').addEventListener('click', generateTeacher);
   $('#btn-teacher-sheet').addEventListener('click', () => { if (teacherDraft) exportWorksheet(teacherDraft, false); });
   $('#btn-teacher-solutions').addEventListener('click', () => { if (teacherDraft) exportWorksheet(teacherDraft, true); });
   $('#btn-teacher-save').addEventListener('click', () => { if (teacherDraft && licence.has('quizBuilder') && upsert(teacherDraft)) toast(t('quiz.saved')); });
-  $('#btn-teacher-exam').addEventListener('click', () => { if (teacherDraft && licence.has('quizBuilder')) startQuiz(teacherDraft, true); });
+  $('#btn-teacher-exam').addEventListener('click', () => { if (teacherDraft && licence.has('quizBuilder')) { startQuiz(teacherDraft, true, Number($('#teacher-minutes').value)); player.returnToTeacher=true; } });
   $('#quiz-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
@@ -2003,18 +2199,18 @@ function bind() {
   });
 
   $('#btn-play-wrong').addEventListener('click', () => {
-    const wrong = player.quiz.tasks.filter((_, i) => player.marks[i] === false);
+    const wrong = player.quiz.tasks.filter((_, i) => player.marks[i] !== true && player.marks[i] !== 'half');
     if (!wrong.length) return;
-    startQuiz({ ...player.quiz, title: t('quiz.wrongOnly', { title: player.quiz.title }), tasks: wrong });
+    const back=player.returnToPractice, teacher=player.returnToTeacher; startQuiz({ ...player.quiz, title: t('quiz.wrongOnly', { title: player.quiz.title }), tasks: wrong }); player.returnToPractice=back; player.returnToTeacher=teacher;
   });
 
   $('#btn-play-again').addEventListener('click', () => {
     $('#btn-play-again').hidden = true;
-    startQuiz(player.quiz, player.exam);
+    const back=player.returnToPractice, teacher=player.returnToTeacher; startQuiz(player.quiz, player.exam, player.minutes); player.returnToPractice=back; player.returnToTeacher=teacher;
   });
   $('#btn-play-back').addEventListener('click', () => {
     $('#btn-play-again').hidden = true;
-    openList();
+    if (player.returnToPractice) host.showScreen('app','quiz'); else if(player.returnToTeacher) host.showScreen('teacher'); else openList();
   });
 }
 
@@ -2063,19 +2259,20 @@ function relabel() {
   if (!$('#screen-quizzes')) return;
   if ($('#screen-quizzes').classList.contains('is-active')) renderList();
   if ($('#screen-builder').classList.contains('is-active')) { renderBuilder(); if (builder.draft) renderEditor(); }
-  if ($('#screen-play').classList.contains('is-active') && player.quiz) renderTask();
+  if ($('#screen-play').classList.contains('is-active') && player.quiz && !player.completed && !player.locked && !player.exam) renderTask();
+  renderSkills();
 }
 
 return {
   backupSave, backupLoad,
   init, openList, openTeacher, openBuilder, startQuiz, importFromHash, relabel,
-  buildRandomQuiz, showQr, resultText, worksheetRows, worksheetHtml,
+  buildRandomQuiz, showQr, resultText, worksheetRows, worksheetHtml, worksheetPdf, pdfFromJpegs,
   loadAll, getQuiz, sanitizeQuiz, decodeQuiz, encodeQuiz, linkFor,
   randomValues, makeDistractors, eqText, TYPES,
   /* v6.6 - von app.js mitbenutzt: Ueben-Reiter / Wettkampf / Stand.
      Kein //-Kommentar und keine Kommas darin: check.mjs trennt die
      Exportliste an Kommas und uebersieht sonst den ersten Namen dahinter. */
   diagnose, optionButton, viewFor, drawTaskGraph,
-  loadProgress, noteResult, noteBest, bestOf, resetProgress
+  loadProgress, noteResult, noteBest, bestOf, resetProgress, noteSkill, loadSkills, skillRows, renderSkills, adaptiveQuiz, onScreen
 };
 })();

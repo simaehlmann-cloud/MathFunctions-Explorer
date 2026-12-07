@@ -29,7 +29,7 @@ const BEAMER_SCALE = 1.55;
    prueft, dass beide uebereinstimmen. Damit laesst sich an der App ablesen,
    welcher Stand tatsaechlich installiert ist - bisher liess sich das nur
    raten. */
-const APP_VERSION = '7.7.0';
+const APP_VERSION = '8.0.0';
 
 /** Voreinstellungen fuer den Ausschnitt. "Wachstum" ist der Fall, der vorher
  *  gar nicht darstellbar war: die App erklaert a = 100 bei einer
@@ -1430,6 +1430,7 @@ function answerQuiz(index) {
   const gained = ok ? (quiz.attempt === 0 ? 1 : 0.5) : 0;
   quiz.score += gained;
   MFE.quiz.noteResult(quiz.form, ok ? (quiz.attempt === 0 ? true : 'half') : false);
+  MFE.quiz.noteSkill(quiz.form, 'match', ok ? (quiz.attempt === 0 ? true : 'half') : false);
 
   tiles.forEach((b, i) => {
     b.disabled = true;
@@ -1459,6 +1460,7 @@ const practice = { form: 'linear', target: null, ctx: null, view: null };
 function newPracticeTask() {
   practice.form = curve(0).form;
   practice.target = MFE.quiz.randomValues(practice.form);
+  practice.skillNoted=false;
   practice.view = null;                      // neue Aufgabe, sauberer Ausschnitt
   const fresh = makeCurve(practice.form);
   practice.ctx = {
@@ -1495,6 +1497,7 @@ function checkPractice() {
     else wrong.push(`${symbolOf(p.id, practice.form)} ${t(diff > 0 ? 'build.tooHigh' : 'build.tooLow')}`);
   }
   const fb = $('#practice-feedback');
+  if (!practice.skillNoted) { MFE.quiz.noteSkill(practice.form,'build',wrong.length===0); practice.skillNoted=true; MFE.quiz.renderSkills(); }
   if (!wrong.length) {
     fb.className = 'feedback ok';
     setMath(fb, `${t('build.done')} ${MFE.quiz.eqText(practice.form, practice.target)}`);
@@ -1627,6 +1630,7 @@ function raceTimeUp() {
   fb.className = 'feedback err';
   setMath(fb, `${t('race.timeUp')} ${MFE.quiz.eqText(race.form, race.answer)}`);
   MFE.quiz.noteResult(race.form, false);
+  MFE.quiz.noteSkill(race.form,'match',false);
   raceAdvance();
 }
 
@@ -1666,6 +1670,7 @@ function raceAnswer(index) {
   $('#race-points').textContent = String(race.points);
   $('#race-streak').textContent = String(race.streak);
   MFE.quiz.noteResult(race.form, ok);
+  MFE.quiz.noteSkill(race.form,'match',ok);
   raceAdvance();
 }
 
@@ -1743,6 +1748,7 @@ function renderRaceBest() {
    Stand pro Funktionsklasse
    -------------------------------------------------------------------------- */
 function renderProgress() {
+  MFE.quiz.renderSkills();
   const ul = $('#progress-list');
   if (!ul) return;
   ul.replaceChildren();
@@ -2411,6 +2417,7 @@ function applyScreen(which) {
   if (which === 'app') requestAnimationFrame(() => { measureChrome(); mainGraph.measure(); render(); });
   if (which === 'home') { renderPracticeCard(); requestAnimationFrame(drawThumbs); }
   if (which === 'info') renderInfo();
+  MFE.quiz.onScreen(which);
   // Lernpfade zeichnen selbst - auch beim Zurueck-Knopf, der nur applyScreen ruft.
   MFE.paths.onScreen(which);
   if (which === 'learn' || which === 'lesson') MFE.paths.onShow(which);
@@ -2832,6 +2839,7 @@ function bindEvents() {
   });
   $('#btn-progress-reset').addEventListener('click', () => {
     MFE.quiz.resetProgress();
+    MFE.quiz.renderSkills();
     renderProgress();
     renderRaceBest();
     toast(t('quiz.resetDone'));
