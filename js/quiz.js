@@ -436,7 +436,7 @@ function decodeQuiz(code) {
 }
 
 function linkFor(quiz) {
-  return MFE.ui.publicBase() + '#quiz=' + encodeQuiz(quiz);
+  return window.cordova ? encodeQuiz(quiz) : MFE.ui.publicBase() + '#quiz=' + encodeQuiz(quiz);
 }
 
 /* ==========================================================================
@@ -1610,6 +1610,12 @@ function randomTask(type, form) {
   return null;
 }
 
+const QUIZ_PRESETS = {
+  basic: ['match', 'value'],
+  mixed: RANDOM_TYPES,
+  transfer: ['build', 'readoff', 'truefalse']
+};
+
 function buildRandomQuiz(category, count, types) {
   const forms = (CATEGORY_FORMS[category] ?? []).filter(f => FUNCTIONS[f]);
   if (!forms.length || !types.length) return null;
@@ -1653,12 +1659,14 @@ function openRandomPanel() {
     label.append(box, span);
     list.append(label);
   }
+  $('#rnd-preset').value = 'mixed';
   $('#random-panel').hidden = false;
   $('#random-panel').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function makeRandomQuiz() {
   const cat = $('#rnd-category').value;
+  if (!licence.has('randomQuiz') || !licence.has('cat.' + cat)) { proHint(); return; }
   const count = clamp(Math.round(Number($('#rnd-count').value) || 10), 3, MAX_TASKS);
   const types = Array.from($('#rnd-type-list').querySelectorAll('input:checked')).map(b => b.value);
   if (!types.length) { toast(t('quiz.rndNoType')); return; }
@@ -1813,6 +1821,14 @@ function bind() {
   $('#btn-new-quiz').addEventListener('click', () => openBuilder(null));
   $('#btn-import-quiz').addEventListener('click', importFromPrompt);
   $('#btn-random-quiz').addEventListener('click', openRandomPanel);
+  $('#rnd-preset').addEventListener('change', () => {
+    const types = QUIZ_PRESETS[$('#rnd-preset').value];
+    if (!types) return;
+    for (const box of $('#rnd-type-list').querySelectorAll('input')) {
+      box.checked = !box.disabled && types.includes(box.value);
+    }
+  });
+  $('#rnd-type-list').addEventListener('change', () => { $('#rnd-preset').value = 'custom'; });
   $('#btn-random-make').addEventListener('click', makeRandomQuiz);
   $('#btn-random-cancel').addEventListener('click', () => { $('#random-panel').hidden = true; });
   $('#btn-qr-close').addEventListener('click', () => $('#qr-dialog').close());

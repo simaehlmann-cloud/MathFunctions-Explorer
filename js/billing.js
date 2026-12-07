@@ -30,6 +30,13 @@ const plugin = () => {
 
 let price = '';
 let busy = false;
+let revision = 0;
+let refreshAfterBusy = false;
+
+function finishOperation() {
+  busy = false;
+  if (refreshAfterBusy) { refreshAfterBusy = false; refresh(); }
+}
 
 function announce(owned) {
   window.dispatchEvent(new CustomEvent('mfe:licence-changed', { detail: { owned } }));
@@ -52,7 +59,11 @@ function status() {
 function refresh() {
   const S = plugin();
   if (!S || !L().storeApp()) return;
-  S.status(L().PRODUCT_ID, r => apply(r && r.owned === true), () => {});
+  if (busy) { refreshAfterBusy = true; return; }
+  const request = ++revision;
+  S.status(L().PRODUCT_ID, r => {
+    if (request === revision && !busy && typeof r?.owned === 'boolean') apply(r.owned);
+  }, () => {});
   if (!price && typeof S.product === 'function') {
     S.product(L().PRODUCT_ID, r => {
       if (r && typeof r.price === 'string' && r.price.trim()) {
@@ -71,14 +82,16 @@ function purchase() {
   if (st !== 'ready') return Promise.resolve({ ok: false, reason: st });
   if (busy) return Promise.resolve({ ok: false, reason: 'busy' });
   busy = true;
+  ++revision;
   return new Promise(resolve => {
     plugin().buy(L().PRODUCT_ID, r => {
-      busy = false;
+
       const res = r && r.result;
       if (res === 'purchased') { apply(true); resolve({ ok: true, reason: 'purchased' }); }
       else if (res === 'pending') resolve({ ok: false, reason: 'pending' });
-      else resolve({ ok: false, reason: 'cancelled' });
-    }, () => { busy = false; resolve({ ok: false, reason: 'error' }); });
+      else resolve({ ok: false, reason: res === 'cancelled' ? 'cancelled' : 'error' });
+      finishOperation();
+    }, () => { finishOperation(); resolve({ ok: false, reason: 'error' }); });
   });
 }
 
@@ -90,9 +103,10 @@ function restore() {
   if (!S || typeof S.restore !== 'function') return Promise.resolve({ owned: L().owned(), reason: 'missing' });
   if (busy) return Promise.resolve({ owned: L().owned(), reason: 'busy' });
   busy = true;
+  ++revision;
   return new Promise(resolve => {
     S.restore(L().PRODUCT_ID, r => {
-      busy = false;
+
       const owned = !!(r && r.owned === true);
       // Nur auf "gekauft" umschalten. Ein abgebrochener Abgleich ohne Treffer
       // nimmt einen bekannten Kauf nicht weg; das erledigt refresh() ueber
@@ -100,7 +114,8 @@ function restore() {
       if (owned) apply(true);
       const reason = owned ? 'restored' : r && r.cancelled ? 'cancelled' : r && r.error ? 'error' : 'none';
       resolve({ owned, reason });
-    }, () => { busy = false; resolve({ owned: L().owned(), reason: 'error' }); });
+      finishOperation();
+    }, () => { finishOperation(); resolve({ owned: L().owned(), reason: 'error' }); });
   });
 }
 
