@@ -354,6 +354,26 @@ if (LITE) {
   expect(window.MFE.quiz.sanitizeQuiz({ title: 'x', tasks: [{ type: 'value', form: 'linear', values: { m: 'NaN', b: 0 }, x0: 1 }] }) === null,
          'Kaputte Parameterwerte werden verworfen');
 
+  // Importdialog: Fehler, Abbruch, Code und alter Link; Kopien wieder löschen.
+  const submitImport = () => $('#quiz-import-dialog form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  click('#btn-import-quiz'); await tick();
+  expect($('#quiz-import-dialog').open, 'Quizimport öffnet App-Dialog');
+  $('#quiz-import-dialog-input').value = '%%%'; submitImport();
+  expect($('#quiz-import-dialog').open && !$('#quiz-import-dialog [role="alert"]').hidden, 'Ungültiger Code bleibt korrigierbar');
+  click('#quiz-import-dialog button[type="button"]');
+  $('#quiz-import-dialog').dispatchEvent(new window.Event('close')); await tick();
+  for (const raw of [code, 'https://example.org/#quiz=' + code]) {
+    click('#btn-import-quiz'); await tick();
+    $('#quiz-import-dialog-input').value = ' ' + raw + ' '; submitImport();
+    expect(!$('#quiz-import-dialog').open && window.MFE.quiz.loadAll().length === 2, 'Quizimport speichert Kopie');
+    $('#quiz-import-dialog').dispatchEvent(new window.Event('close')); await tick();
+    click($('#quiz-list [data-act="del"]')); await tick();
+    expect($('#quiz-delete-dialog').open, 'Löschen fragt nach');
+    $('#quiz-delete-dialog form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    expect(window.MFE.quiz.loadAll().length === 1, 'Bestätigtes Löschen entfernt nur Kopie');
+    $('#quiz-delete-dialog').dispatchEvent(new window.Event('close')); await tick();
+  }
+
   click($('#quiz-list').querySelector('[data-act="play"]')); await tick();
   expect($('#screen-play').classList.contains('is-active'), 'Abspieler geoeffnet');
   expect($('#play-body .quiz-opt').length !== 0 || $$('#play-body .quiz-opt').length === 4,
@@ -1748,6 +1768,9 @@ if (LITE) {
   expect($$('#lp-steps h3')[0].textContent === '1. The basic parabola', 'Schritttitel auf Englisch');
   click('#btn-lang-de'); await tick();
   click('#btn-lp-reset'); await tick();
+  expect($('#lp-reset-dialog').open, 'Lernpfad-Reset fragt nach');
+  $('#lp-reset-dialog').close('reset');
+  $('#lp-reset-dialog').dispatchEvent(new window.Event('close')); await tick();
   items = $$('#lp-steps .lp-step');
   expect(items[0].classList.contains('st-open') && items[1].classList.contains('st-locked'), 'Zuruecksetzen: wieder am Anfang');
   expect($('#lp-path-meta').textContent === '0 von 8 Schritten geschafft', 'Zuruecksetzen: Zaehler auf 0');
@@ -1903,6 +1926,9 @@ if (LITE) {
   click($('#lp-classes [data-path="linear"]')); await tick();
   expect($('#lp-path-meta').textContent === '6 von 6 Schritten geschafft', `linear: eigener Zaehler (${$('#lp-path-meta').textContent})`);
   click('#btn-lp-reset'); await tick();
+  expect($('#lp-reset-dialog').open, 'Lernpfad-Reset fragt nach');
+  $('#lp-reset-dialog').close('reset');
+  $('#lp-reset-dialog').dispatchEvent(new window.Event('close')); await tick();
   expect(LP.core.countPassed('linear') === 0 && LP.core.countPassed('trig') === 6,
          'Zuruecksetzen betrifft nur den gewaehlten Pfad');
   expect(!errors.some(e => e.includes('console.error')), 'kein Fehler in der Konsole waehrend der Lernpfade');
