@@ -268,7 +268,7 @@ function recordPass(pid, i, points, n) {
 function resetPath(pid) {
   const store = loadStore();
   delete store[pid];
-  saveStore(store);
+  return saveStore(store);
 }
 
 /** Wie viele Schritte gelten als geschafft? */
@@ -1665,8 +1665,15 @@ function init(hooks) {
   document.addEventListener('visibilitychange', () => { if (document.hidden && stepOf()) saveLessonNow(); });
   addEventListener('pagehide', () => { if (stepOf()) saveLessonNow(); });
   $('#btn-lp-reset')?.addEventListener('click', () => {
-    if (!confirm(t('lp.resetConfirm'))) return;
-    resetPath(overviewPath);
+    const dlg = $('#lp-reset-dialog');
+    dlg.returnValue = '';
+    dlg.dataset.path = overviewPath;
+    MFE.nav.openDialog(dlg);
+  });
+  $('#lp-reset-dialog')?.addEventListener('close', () => {
+    const dlg = $('#lp-reset-dialog');
+    if (dlg.returnValue !== 'reset') return;
+    if (!resetPath(dlg.dataset.path)) { toast(t('quiz.saveFail')); return; }
     renderOverview();
     toast(t('lp.resetDone'));
   });

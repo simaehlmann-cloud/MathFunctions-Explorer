@@ -301,6 +301,7 @@ const de = {
   'quiz.import': 'Quiz aus Code oder Link laden',
   'quiz.imported': 'Quiz übernommen.',
   'quiz.importFail': 'Dieser Code oder Link enthält kein lesbares Quiz.',
+  'quiz.deleteTitle': 'Quiz löschen',
   'quiz.pasteLink': 'Link oder Code hier einfügen:',
   'quiz.tooLong': 'Das Quiz ist für einen Link zu groß. Teile es in zwei Quizze.',
   'quiz.start': 'Starten',
@@ -435,7 +436,7 @@ const de = {
   'quiz.qrTooBig': 'Dieses Quiz passt in keinen QR-Code. Gib den Link weiter oder teile das Quiz auf.',
   'quiz.copyResult': 'Ergebnis kopieren',
 
-  'info.f9': 'Zoomen mit zwei Fingern, Mausrad oder Doppeltipp; freier Achsenausschnitt',
+  'info.f9': 'Zoomen mit zwei Fingern oder Mausrad; freier Achsenausschnitt',
   'info.f10': 'Beamer-Modus mit dickeren Linien für den Unterricht an der Wand',
   'info.f11': 'Spur, festgehaltene Vergleichskurve und Sekante mit Steigungsdreieck',
   'info.f12': 'Wettkampfmodus mit Zeit, Serie und Ergebniscode – ohne Konto und ohne Server',
@@ -1564,6 +1565,7 @@ const en = {
   'quiz.import': 'Load a quiz from a code or link',
   'quiz.imported': 'Quiz added.',
   'quiz.importFail': 'This code or link does not contain a readable quiz.',
+  'quiz.deleteTitle': 'Delete quiz',
   'quiz.pasteLink': 'Paste the link or code here:',
   'quiz.tooLong': 'This quiz is too large for a link. Split it into two.',
   'quiz.start': 'Start',
@@ -1694,7 +1696,7 @@ const en = {
   'quiz.qrTooBig': 'This quiz does not fit into a QR code. Share the link or split the quiz.',
   'quiz.copyResult': 'Copy result',
 
-  'info.f9': 'Pinch, wheel or double-tap to zoom; a freely chosen axis window',
+  'info.f9': 'Pinch or wheel to zoom; a freely chosen axis window',
   'info.f10': 'Projector mode with thicker lines for teaching on a wall',
   'info.f11': 'Trail, a frozen comparison curve and a secant with its slope triangle',
   'info.f12': 'Race mode with time, streak and a result code - no account, no server',

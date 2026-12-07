@@ -151,12 +151,6 @@ function bindViewControl(canvas, opts) {
     apply(e.deltaY > 0 ? 1.12 : 1 / 1.12, p.x, p.y, axis);
   };
 
-  const onDblClick = (e) => {
-    const p = at(e);
-    if (!p) return;
-    e.preventDefault();
-    apply(e.shiftKey ? 1.6 : 0.625, p.x, p.y);
-  };
 
   const onKey = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -224,7 +218,6 @@ function bindViewControl(canvas, opts) {
   };
 
   canvas.addEventListener('wheel', onWheel, { passive: false });
-  canvas.addEventListener('dblclick', onDblClick);
   canvas.addEventListener('keydown', onKey);
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
@@ -245,7 +238,6 @@ function bindViewControl(canvas, opts) {
 
   const destroy = () => {
     canvas.removeEventListener('wheel', onWheel);
-    canvas.removeEventListener('dblclick', onDblClick);
     canvas.removeEventListener('keydown', onKey);
     canvas.removeEventListener('pointerdown', onDown);
     canvas.removeEventListener('pointermove', onMove);

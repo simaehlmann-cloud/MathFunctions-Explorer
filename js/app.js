@@ -29,7 +29,7 @@ const BEAMER_SCALE = 1.55;
    prueft, dass beide uebereinstimmen. Damit laesst sich an der App ablesen,
    welcher Stand tatsaechlich installiert ist - bisher liess sich das nur
    raten. */
-const APP_VERSION = '7.5.0';
+const APP_VERSION = '7.5.1';
 
 /** Voreinstellungen fuer den Ausschnitt. "Wachstum" ist der Fall, der vorher
  *  gar nicht darstellbar war: die App erklaert a = 100 bei einer
@@ -984,12 +984,6 @@ function onWheel(e) {
   pushHistory();
 }
 
-function onDoubleClick(e) {
-  if (!mainGraph.ready) return;
-  const pt = canvasPoint(e);
-  zoomBy(e.shiftKey ? 1.6 : 0.625, mainGraph.px2x(pt.px), mainGraph.py2y(pt.py));
-  e.preventDefault();
-}
 
 /* ==========================================================================
    7 · PARAMETER-DIALOG
@@ -2752,7 +2746,6 @@ function bindEvents() {
   cv.addEventListener('pointerup', onPointerUp);
   cv.addEventListener('pointercancel', onPointerUp);
   cv.addEventListener('wheel', onWheel, { passive: false });
-  cv.addEventListener('dblclick', onDoubleClick);
   cv.addEventListener('keydown', onCanvasKey);
   // Kontextmenue beim langen Druecken stoert die Zwei-Finger-Geste.
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
