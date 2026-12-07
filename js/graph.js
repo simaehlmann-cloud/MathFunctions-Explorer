@@ -92,7 +92,7 @@ function zoomView(view, factor, ax, ay, axis = 'both') {
 
    Bedient wird auf allen Wegen, die jemand erwartet:
      Finger    zwei Finger zusammen und auseinander (iPad, Telefon)
-     Maus      Rad, Doppelklick (mit Umschalt heraus)
+     Maus      Rad
      Tastatur  Plus, Minus, 0 fuer den Standard
 
    Ausdruecklich NICHT dabei: Verschieben mit einem Finger. Im Nachbau-Modus

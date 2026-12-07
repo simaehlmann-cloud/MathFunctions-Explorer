@@ -2794,7 +2794,7 @@ function bindEvents() {
     adjustQuizView(box.dataset.mode, btn.dataset.act);
   });
 
-  /* Finger, Rad, Doppelklick und Tastatur an den drei ruhigen Modi. Der
+  /* Finger, Rad und Tastatur an den drei ruhigen Modi. Der
      Wettkampf bleibt aussen vor - dort laeuft die Uhr.
      wheelKey: der Ueben-Reiter ist eine lange, scrollbare Seite. Ohne Strg
      wuerde man beim Scrollen versehentlich zoomen, sobald der Zeiger ueber

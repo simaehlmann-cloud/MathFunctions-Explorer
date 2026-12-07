@@ -1661,7 +1661,7 @@ function openRandomPanel() {
   }
   $('#rnd-preset').value = 'mixed';
   $('#random-panel').hidden = false;
-  $('#random-panel').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  $('#random-panel').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
 function makeRandomQuiz() {
@@ -1813,13 +1813,16 @@ function bind() {
       case 'edit': openBuilder(q.id); break;
       case 'share': showQr(q); break;
       case 'del':
-        confirmQuizDelete(q);
+        if (confirm(t('quiz.confirmDelete', { title: q.title }))) { removeQuiz(q.id); renderList(); }
         break;
     }
   });
 
   $('#btn-new-quiz').addEventListener('click', () => openBuilder(null));
-  $('#btn-import-quiz').addEventListener('click', importFromPrompt);
+  $('#btn-import-quiz').addEventListener('click', openImportDialog);
+  $('#btn-import-cancel').addEventListener('click', () => $('#quiz-import-dialog').close());
+  $('#quiz-import-code').addEventListener('input', () => { $('#quiz-import-error').hidden = true; });
+  $('#quiz-import-form').addEventListener('submit', importFromDialog);
   $('#btn-random-quiz').addEventListener('click', openRandomPanel);
   $('#rnd-preset').addEventListener('change', () => {
     const types = QUIZ_PRESETS[$('#rnd-preset').value];
@@ -1928,73 +1931,21 @@ async function shareQuiz(q) {
   catch { toast(t('msg.copyFail')); }
 }
 
-// App-eigene Dialoge: keine Abhaengigkeit von WKWebView prompt/confirm.
-function quizActionDialog(id, title, message, action, withInput, submit) {
-  let dlg = document.getElementById(id);
-  if (!dlg) {
-    dlg = document.createElement('dialog');
-    dlg.id = id;
-    dlg.className = 'dialog';
-    document.body.append(dlg);
-  }
-  if (dlg.open) return;
-  dlg.replaceChildren();
-  const form = document.createElement('form');
-  form.className = 'dialog-inner';
-  const heading = document.createElement('h3');
-  heading.id = id + '-title'; heading.textContent = title;
-  dlg.setAttribute('aria-labelledby', heading.id);
-  const label = document.createElement(withInput ? 'label' : 'p');
-  label.textContent = message;
-  form.append(heading, label);
-  let input;
-  if (withInput) {
-    input = document.createElement('textarea');
-    input.id = id + '-input'; label.htmlFor = input.id;
-    input.rows = 4; input.required = true;
-    input.autocapitalize = 'off'; input.spellcheck = false;
-    input.className = 'quiz-import-input';
-    form.append(input);
-  }
-  const error = document.createElement('p');
-  error.className = 'msg msg-error'; error.hidden = true;
-  error.setAttribute('role', 'alert'); form.append(error);
-  const menu = document.createElement('menu'); menu.className = 'dialog-actions';
-  const cancel = document.createElement('button'); cancel.type = 'button';
-  cancel.className = 'btn-secondary'; cancel.textContent = t('btn.cancel');
-  cancel.addEventListener('click', () => dlg.close());
-  const ok = document.createElement('button'); ok.type = 'submit';
-  ok.className = 'btn-primary'; ok.textContent = action;
-  menu.append(cancel, ok); form.append(menu); dlg.append(form);
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const problem = submit(input ? input.value.trim() : '');
-    if (problem) { error.textContent = problem; error.hidden = false; return; }
-    dlg.close();
-  });
-  MFE.nav.openDialog(dlg);
+function openImportDialog() {
+  $('#quiz-import-code').value = '';
+  $('#quiz-import-error').hidden = true;
+  MFE.nav.openDialog($('#quiz-import-dialog'));
 }
 
-function importFromPrompt() {
-  quizActionDialog('quiz-import-dialog', t('quiz.import'), t('quiz.pasteLink'),
-    t('quiz.import'), true, raw => {
-      const m = raw.match(/#quiz=([A-Za-z0-9\-_]+)(?:&[^\s]*)?$/) || raw.match(/^([A-Za-z0-9\-_]+)$/);
-      const q = m && decodeQuiz(m[1]);
-      if (!q) return t('quiz.importFail');
-      q.id = uid();
-      if (!upsert(q)) return t('quiz.saveFail');
-      toast(t('quiz.imported')); renderList();
-      return '';
-    });
-}
-
-function confirmQuizDelete(q) {
-  quizActionDialog('quiz-delete-dialog', t('quiz.deleteTitle'),
-    t('quiz.confirmDelete', { title: q.title }), t('quiz.deleteTitle'), false, () => {
-      if (!removeQuiz(q.id)) return t('quiz.saveFail');
-      renderList();
-      return '';
-    });
+function importFromDialog(e) {
+  e.preventDefault();
+  const raw = $('#quiz-import-code').value.trim();
+  if (!raw) return;
+  const m = String(raw).match(/#quiz=([A-Za-z0-9\-_]+)/) || String(raw).match(/^([A-Za-z0-9\-_]+)$/);
+  const q = m && decodeQuiz(m[1]);
+  if (!q) { $('#quiz-import-error').hidden = false; return; }
+  q.id = uid();
+  if (upsert(q)) { $('#quiz-import-dialog').close(); toast(t('quiz.imported')); renderList(); }
 }
 
 /** Wird von app.js beim Start gerufen, wenn im Hash ein Quiz steht. */

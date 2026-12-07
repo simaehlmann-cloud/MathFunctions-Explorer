@@ -18,6 +18,10 @@ funktioniert auch (`file://`), nur ohne Service Worker.
 
 ---
 
+## 7.5.1 – Bedienbarkeit
+
+Doppeltipp-Zoom entfernt; Quizimport über einen app-eigenen Dialog.
+
 ## 7.5.0 – Testkandidat
 
 Aufgabenprofile, Lernstandsbalken, native Quizcodes und eigenständiger Testworkflow. Siehe [Testhinweise](TESTVERSION-7.5.0.md).
