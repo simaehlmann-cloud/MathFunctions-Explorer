@@ -18,6 +18,10 @@ funktioniert auch (`file://`), nur ohne Service Worker.
 
 ---
 
+## 7.5.0 – Testkandidat
+
+Aufgabenprofile, Lernstandsbalken, native Quizcodes und eigenständiger Testworkflow. Siehe [Testhinweise](TESTVERSION-7.5.0.md).
+
 ## 7.4.0 – Vor dem App Store: Schnupperpfad, Fortsetzen, Ergebniscode
 
 - **Kostenlos ausprobieren:** Der Lernpfad zu linearen Funktionen ist ganz frei,

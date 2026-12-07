@@ -10,8 +10,6 @@ name: Build MathFunctions Explorer (Android)
 # Kennung dauerhaft.
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:

@@ -1,6 +1,6 @@
 {
   "name": "mathfunctions-explorer",
-  "version": "7.4.0",
+  "version": "7.5.0",
   "description": "Interaktiver Funktionenplotter für den Mathematikunterricht (Web, iOS und Android über Cordova)",
   "private": true,
   "scripts": {
@@ -9,7 +9,8 @@
     "icons": "python3 tools/make_icons.py",
     "serve": "python3 -m http.server 8000",
     "smoke": "node tools/smoke.mjs",
-    "test": "npm run check && npm run qr && npm run codec && npm run diagnose && npm run paths && npm run audit && npm run smoke && npm run smoke:locked",
+    "test": "npm run check && npm run billing && npm run qr && npm run codec && npm run diagnose && npm run paths && npm run audit && npm run smoke && npm run smoke:locked",
+    "billing": "node tools/billing-test.mjs",
     "qr": "node tools/qr-selftest.mjs",
     "codec": "node tools/quiz-codec.mjs",
     "icons:android": "python3 tools/make_android_icons.py",

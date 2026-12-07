@@ -1,5 +1,5 @@
 # ==========================================================================
-# Veroeffentlicht den Inhalt des Repos als statische Website auf GitHub Pages.
+# Veroeffentlicht nur Rechtstexte, manuell. Keine App-Dateien.
 # Es wird nichts gebaut und nichts installiert - die App besteht nur aus
 # HTML, CSS und JavaScript. Genau das macht sie auch fuer Schulen pruefbar.
 #
@@ -8,8 +8,6 @@
 name: Deploy to GitHub Pages
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -30,9 +28,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/configure-pages@v5
+      - name: Prepare public legal pages only
+        run: |
+          mkdir -p public
+          cp datenschutz.html impressum.html ueber.html recht.css public/
+          cp ueber.html public/index.html
+          cp -r icons public/
+          sed -i 's/>Zur App</>Über die App</g' public/*.html
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: 'public'
       - id: deployment
         uses: actions/deploy-pages@v4
