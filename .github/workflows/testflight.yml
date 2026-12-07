@@ -1,0 +1,107 @@
+name: iOS TestFlight Upload
+# Builds the iOS app on a GitHub macOS runner and uploads it to App Store Connect. No Mac needed.
+# For each run a temporary Apple Distribution certificate and App Store profile are created
+# through the App Store Connect API and removed again at the end.
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   APPLE_TEAM_ID   10-character Team ID (developer.apple.com > Account > Membership details)
+#   ASC_KEY_ID      Key ID of the App Store Connect API key (role: Admin)
+#   ASC_ISSUER_ID   Issuer ID shown above the key list
+#   ASC_KEY_P8      full text of the downloaded AuthKey_XXXX.p8 file, including the BEGIN/END lines
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      BUNDLE_ID: de.wisdompeak.haufenalarm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check secrets and tools
+        run: |
+          echo "OUT_DIR=$RUNNER_TEMP/signing" >> "$GITHUB_ENV"
+          echo "KC=$RUNNER_TEMP/signing.keychain-db" >> "$GITHUB_ENV"
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            eval "val=\${$v}"
+            if [ -z "$val" ]; then echo "::error::Secret $v fehlt"; exit 1; fi
+          done
+          xcodebuild -version
+      - name: Prepare iOS project (tests, icons, version, build number)
+        run: sh scripts/ios-setup.sh "${{ github.run_number }}.${{ github.run_attempt }}"
+      - name: Create temporary distribution certificate and profile
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          P12_PASSWORD="$(uuidgen)"
+          echo "::add-mask::$P12_PASSWORD"
+          echo "P12_PASSWORD=$P12_PASSWORD" >> "$GITHUB_ENV"
+          P12_PASSWORD="$P12_PASSWORD" "$RUNNER_TEMP/venv/bin/python" scripts/asc-signing.py setup
+      - name: Install certificate and profile
+        run: |
+          KCPW="$(uuidgen)"
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          curl -fsSL -o "$RUNNER_TEMP/wwdr.cer" https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer && security import "$RUNNER_TEMP/wwdr.cer" -k "$KC" || true
+          security import "$OUT_DIR/signing.p12" -k "$KC" -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KC"
+          for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$d" && cp "$OUT_DIR/profile.mobileprovision" "$d/$PROFILE_UUID.mobileprovision"
+          done
+      - name: Use manual signing for the app target
+        run: |
+          PBX=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' "s/CODE_SIGN_STYLE = Automatic;/CODE_SIGN_STYLE = Manual; DEVELOPMENT_TEAM = $APPLE_TEAM_ID; PROVISIONING_PROFILE_SPECIFIER = \"$PROFILE_NAME\"; CODE_SIGN_IDENTITY = \"Apple Distribution\";/g" "$PBX"
+          grep -c "CODE_SIGN_STYLE = Manual" "$PBX"
+      - name: Archive (signed)
+        run: |
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $KC"
+      - name: Export IPA
+        run: |
+          PL="$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" "$PL"
+          /usr/libexec/PlistBuddy -c "Add :destination string export" "$PL"
+          /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" "$PL"
+          /usr/libexec/PlistBuddy -c "Add :signingStyle string manual" "$PL"
+          /usr/libexec/PlistBuddy -c "Add :signingCertificate string Apple Distribution" "$PL"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$PL"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$BUNDLE_ID string $PROFILE_NAME" "$PL"
+          /usr/libexec/PlistBuddy -c "Add :uploadSymbols bool true" "$PL"
+          /usr/libexec/PlistBuddy -c "Add :manageAppVersionAndBuildNumber bool false" "$PL"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$PL" -exportPath "$RUNNER_TEMP/export"
+      - name: Check signatures before upload
+        run: |
+          mkdir -p "$RUNNER_TEMP/check" && cd "$RUNNER_TEMP/check"
+          unzip -q "$RUNNER_TEMP"/export/*.ipa
+          codesign --verify --deep --strict --verbose=2 Payload/App.app
+          for b in Payload/App.app/Frameworks/*.framework; do
+            [ -e "$b" ] || continue
+            codesign --verify --strict --verbose=2 "$b"
+            codesign -dvv "$b" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier)=' | head -3
+          done
+      - name: Upload to App Store Connect
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          xcrun altool --upload-app --type ios --file "$(ls "$RUNNER_TEMP"/export/*.ipa)" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          echo "Hochgeladen: Build ${{ github.run_number }}.${{ github.run_attempt }}. In App Store Connect > TestFlight erscheint er nach 5-30 Minuten." >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove temporary certificate, profile and keys
+        if: always()
+        run: |
+          if [ -x "$RUNNER_TEMP/venv/bin/python" ]; then "$RUNNER_TEMP/venv/bin/python" scripts/asc-signing.py cleanup || true; fi
+          security delete-keychain "$KC" 2>/dev/null || true
+          rm -rf ~/.appstoreconnect/private_keys "$OUT_DIR"
