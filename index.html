@@ -408,6 +408,8 @@
       <button class="seg-btn" type="button" data-mode="trap" aria-pressed="false" data-i18n="trap.title">Fehlersuche</button>
     </div>
 
+    <div class="action-row practice-shortcuts"><button id="btn-adaptive" class="btn-secondary" type="button" data-feature="randomQuiz" data-i18n="adaptive.title"></button><button id="btn-practice-exam" class="btn-secondary" type="button" data-feature="randomQuiz" data-i18n="exam.quick"></button></div>
+
     <!-- Modus 1: Gleichung dem Graphen zuordnen -->
     <div id="mode-match">
       <div class="quiz-head">
@@ -528,6 +530,8 @@
       <button id="btn-trap-new" class="btn-secondary" type="button" data-i18n="trap.new">Neue Aufgabe</button>
     </div>
 
+    <div class="adaptive-panel">
+      <details class="panel-section" id="skill-box"><summary data-i18n="adaptive.skills"></summary><p id="skill-recommend" class="hint"></p><ul id="skill-list" class="info-list"></ul></details></div>
     <!-- Stand pro Funktionsklasse. Sagt mehr als eine Punktzahl je Sitzung. -->
     <details class="panel-section" id="progress-box">
       <summary data-i18n="quiz.progressTitle">Dein Stand</summary>
@@ -540,13 +544,16 @@
 <!-- ====================== EIGENE QUIZZE: LISTE ====================== -->
 <main id="screen-teacher" class="screen"><div class="page-inner">
 <button class="back-link" type="button" data-back="home" data-i18n="btn.back">Zurück</button><h1 data-i18n="teacher.title">Lehrermodus</h1>
-<p data-i18n="teacher.lead"></p><section class="editor-panel">
-<label for="teacher-category" data-i18n="quiz.rndCategory"></label><select id="teacher-category"></select>
-<label for="teacher-count" data-i18n="quiz.rndCount"></label><input id="teacher-count" type="number" min="3" max="30" value="10">
-<label for="teacher-level" data-i18n="teacher.level"></label><select id="teacher-level"><option value="basic" data-i18n="quiz.presetBasic"></option><option value="mixed" data-i18n="quiz.presetMixed"></option><option value="transfer" data-i18n="quiz.presetTransfer"></option></select>
-<label for="teacher-name" data-i18n="quiz.titleLabel"></label><input id="teacher-name" maxlength="80">
-<div class="action-row"><button id="btn-teacher-generate" class="btn-primary" data-i18n="quiz.rndMake"></button><button id="btn-teacher-library" class="btn-secondary" data-i18n="home.quizzes"></button></div></section>
-<section id="teacher-preview" class="editor-panel" hidden><h2 id="teacher-preview-title"></h2><ol id="teacher-preview-list"></ol><div class="action-row"><button id="btn-teacher-sheet" class="btn-primary" type="button" data-i18n="teacher.sheet"></button><button id="btn-teacher-solutions" class="btn-secondary" type="button" data-i18n="teacher.solutions"></button><button id="btn-teacher-save" class="btn-secondary" type="button" data-i18n="quiz.saveQuiz"></button><button id="btn-teacher-exam" class="btn-secondary" type="button" data-i18n="teacher.exam"></button></div></section>
+<p class="hint" data-i18n="teacher.shortLead"></p><details class="editor-panel" id="teacher-settings" open><summary data-i18n="teacher.settings"></summary>
+<div class="teacher-fields"><div class="form-row"><label for="teacher-category" data-i18n="quiz.rndCategory"></label><select id="teacher-category"></select></div>
+<div class="form-row"><label for="teacher-count" data-i18n="quiz.rndCount"></label><input id="teacher-count" type="number" min="3" max="30" value="10"></div>
+<div class="form-row"><label for="teacher-level" data-i18n="teacher.level"></label><select id="teacher-level"><option value="basic" data-i18n="quiz.presetBasic"></option><option value="mixed" data-i18n="quiz.presetMixed"></option><option value="transfer" data-i18n="quiz.presetTransfer"></option></select></div>
+<div class="form-row"><label for="teacher-difficulty" data-i18n="adaptive.difficulty"></label><select id="teacher-difficulty"><option value="easy" data-i18n="adaptive.easy"></option><option value="normal" selected data-i18n="adaptive.normal"></option><option value="advanced" data-i18n="adaptive.advanced"></option></select></div>
+<div class="form-row"><label for="teacher-minutes" data-i18n="exam.minutes"></label><select id="teacher-minutes"><option value="0" data-i18n="exam.unlimited"></option><option value="5">5 min</option><option value="10" selected>10 min</option><option value="20">20 min</option><option value="45">45 min</option></select></div>
+<div class="form-row"><label for="teacher-name" data-i18n="quiz.titleLabel"></label><input id="teacher-name" type="text" maxlength="80"></div>
+</div>
+<div class="action-row"><button id="btn-teacher-generate" class="btn-primary" data-i18n="quiz.rndMake"></button><button id="btn-teacher-library" class="btn-secondary" data-i18n="home.quizzes"></button></div></details>
+<section id="teacher-preview" class="editor-panel" hidden><h2 id="teacher-preview-title" tabindex="-1"></h2><div class="action-row"><button id="btn-teacher-sheet" class="btn-primary" type="button" data-i18n="teacher.sheet"></button><button id="btn-teacher-solutions" class="btn-secondary" type="button" data-i18n="teacher.solutions"></button><button id="btn-teacher-save" class="btn-secondary" type="button" data-i18n="quiz.saveQuiz"></button><button id="btn-teacher-exam" class="btn-secondary" type="button" data-i18n="teacher.exam"></button></div><details class="panel-section"><summary data-i18n="teacher.preview"></summary><ol id="teacher-preview-list"></ol></details></section>
 </div></main>
 <main id="screen-quizzes" class="screen">
   <div class="page-inner">
@@ -640,7 +647,7 @@
     <button class="back-link" type="button" id="btn-play-back" data-i18n="btn.back">Zurück</button>
     <h1 class="page-title" id="play-title"></h1>
     <div class="quiz-head">
-      <p id="play-progress" class="quiz-meta"></p>
+      <p id="play-progress" class="quiz-meta"></p><output id="play-timer" class="exam-timer" role="timer" hidden></output>
       <p class="quiz-score"><span data-i18n="quiz.score">Punkte</span>: <strong id="play-score">0</strong></p>
     </div>
 
@@ -756,6 +763,7 @@
     <h2 data-i18n="info.compareTitle">Kostenlos und Pro</h2>
     <p data-i18n="info.liteHint">Kostenlos sind lineare und exponentielle Funktionen. Pro erweitert den Funktionsumfang.</p>
     <h2 data-i18n="info.newsTitle">Was ist neu?</h2>
+    <p data-i18n="info.news800"></p>
     <p data-i18n="info.news770">7.7.0</p>
     <p data-i18n="info.news760">7.6.0: Lehrermodus und Arbeitsblätter.</p>
     <p data-i18n="info.news752">7.5.2: Informationen und Versionsanzeige verbessert; Seitenzoom in der App begrenzt.</p>

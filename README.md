@@ -1,4 +1,4 @@
-# MathFunctions Explorer v7
+# MathFunctions Explorer v8
 
 Interaktiver Funktionenplotter für den Mathematikunterricht, Klasse 7 bis 13.
 Läuft vollständig im Browser oder als App für iPhone, iPad und Android —
@@ -17,6 +17,15 @@ Dann `http://localhost:8000` öffnen. Ein Doppelklick auf `index.html`
 funktioniert auch (`file://`), nur ohne Service Worker.
 
 ---
+
+## 8.0.0 – Release-Kandidat
+
+Kompaktere Bedienung auf kleinen Displays, adaptives Training und lokale
+Kompetenzübersicht, Aufgabenprofile mit drei Schwierigkeitsstufen,
+Prüfungstraining mit optionaler Zeitbegrenzung und Lösungen erst am Ende,
+separate A4-PDF-Arbeitsblätter und Lösungsblätter. Xcode 27 und Cordova iOS
+8.2.0 sind im iOS-Workflow vorgesehen. Freigabe erst nach den Prüfungen in
+[TESTVERSION-8.0.0.md](TESTVERSION-8.0.0.md).
 
 ## 7.5.1 – Bedienbarkeit
 

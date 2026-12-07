@@ -1,6 +1,6 @@
 {
   "name": "mathfunctions-explorer",
-  "version": "7.7.0",
+  "version": "8.0.0",
   "description": "Interaktiver Funktionenplotter für den Mathematikunterricht (Web, iOS und Android über Cordova)",
   "private": true,
   "scripts": {
@@ -21,24 +21,6 @@
     "icons:ios": "python3 tools/make_ios_icons.py"
   },
   "devDependencies": {
-    "cordova-ios": "^8.1.1",
-    "cordova-plugin-mfe-store": "file:plugins-src/cordova-plugin-mfe-store",
-    "cordova-plugin-statusbar": "^4.0.0",
-    "cordova-plugin-x-socialsharing": "^6.0.4",
-    "es6-promise-plugin": "^4.2.2",
     "jsdom": "^25.0.0"
-  },
-  "cordova": {
-    "plugins": {
-      "cordova-plugin-statusbar": {},
-      "cordova-plugin-x-socialsharing": {
-        "PHOTO_LIBRARY_ADD_USAGE_DESCRIPTION": "This app requires photo library access to function properly.",
-        "PHOTO_LIBRARY_USAGE_DESCRIPTION": "This app requires photo library access to function properly."
-      },
-      "cordova-plugin-mfe-store": {}
-    },
-    "platforms": [
-      "ios"
-    ]
   }
 }
