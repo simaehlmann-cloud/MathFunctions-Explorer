@@ -17,3 +17,18 @@ jobs:
       - run: npm ci --include=dev
       - run: npm test
       - run: npm run build
+      - name: npm-Sicherheitsbericht (Web/Test-Abhängigkeiten)
+        if: always()
+        run: |
+          if npm audit --json > npm-audit.json; then
+            echo "npm audit ohne Befund"
+          else
+            echo "::warning::npm audit meldet Befunde oder ist nicht erreichbar; Bericht vor Freigabe prüfen."
+          fi
+      - name: Sicherheitsbericht speichern
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: npm-audit-web
+          path: npm-audit.json
+          if-no-files-found: warn
