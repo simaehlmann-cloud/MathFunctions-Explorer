@@ -121,5 +121,16 @@ for (let cut = 1; cut < 12; cut++) {
   const r = Q.decodeQuiz(good.slice(0, Math.max(1, good.length - cut)));
   check(r === null || (r.tasks && r.tasks.length >= 0), 'abgeschnittener Code stuerzt nicht ab');
 }
+// Unterrichtsprofile und Offline-Weitergabe.
+for (const cat of Object.keys(CATEGORY_FORMS)) {
+  for (const types of [['match','value'], ['build','readoff','truefalse']]) {
+    const q = Q.buildRandomQuiz(cat, 10, types);
+    check(q && q.tasks.length === 10 && q.tasks.every(t => types.includes(t.type)), 'Aufgabenprofil: ' + cat);
+  }
+}
+window.cordova = {};
+const offlineQuiz = Q.sanitizeQuiz(legacy);
+check(Q.decodeQuiz(Q.linkFor(offlineQuiz))?.tasks.length === 1, 'Offline-Code ohne Website');
+delete window.cordova;
 console.log(bad ? `${bad} Fehler` : 'quiz.js Kodierung geprueft: keine Fehler.');
 process.exit(bad ? 1 : 0);
