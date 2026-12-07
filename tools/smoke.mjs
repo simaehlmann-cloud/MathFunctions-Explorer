@@ -302,6 +302,12 @@ if (LITE) {
   expect(!$('#teacher-preview').hidden && $('#teacher-preview-list').children.length === 3, 'Teacher preview generated');
   click('#btn-teacher-exam'); await tick();
   expect($('#screen-play').classList.contains('is-active'), 'Exam practice opens');
+  expect(!$('#teacher-settings').open, 'Teacher settings collapse after generation');
+  expect(!$('#play-timer').hidden && $('#play-score').parentElement.hidden, 'Exam timer visible and score hidden');
+  window.MFE.quiz.startQuiz({title:'Exam regression',tasks:[{type:'choice',question:'2+2?',options:['4','5'],correct:0}]},true,0.001);
+  await new Promise(r=>setTimeout(r,350));
+  expect(!$('#btn-play-again').hidden && !$('#play-score').parentElement.hidden, 'Expired exam finishes automatically');
+  expect($$('#play-body .result-list li p').length===1, 'Exam includes solution for unanswered task');
 }
 click('#btn-home'); await tick();
 click('#card-info'); await tick();
@@ -391,8 +397,10 @@ if (LITE) {
   click('#btn-play-next'); await tick();
   expect($('#play-progress').textContent.includes('2'), 'Zweite Aufgabe erreicht');
   click('#btn-play-check'); await tick();
+  if ($('#btn-play-next').hidden) { click('#btn-play-check'); await tick(); }
   click('#btn-play-next'); await tick();
   click($$('#play-body .quiz-opt')[0]); await tick();
+  if ($('#btn-play-next').hidden) { click($$('#play-body .quiz-opt').find(b => !b.disabled)); await tick(); }
   click('#btn-play-next'); await tick();
   expect(!$('#btn-play-again').hidden, 'Auswertung am Ende');
 }

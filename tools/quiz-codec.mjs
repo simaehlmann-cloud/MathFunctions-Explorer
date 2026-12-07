@@ -148,4 +148,23 @@ check(answers.includes('right') && !answers.includes('wrong'), 'answer sheet cor
 let rejected = false; try { Q.worksheetHtml(sheetQuiz, false, () => 'javascript:bad'); } catch { rejected = true; }
 check(rejected, 'worksheet rejects invalid graph URI');
 console.log('Arbeitsblatt-Export: Struktur und Escaping geprueft.');
+// v8: differentiation, skills, hostile imported form IDs and PDF structure.
+const storage = new Map();
+global.localStorage = {getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
+Q.noteResult('linear',1); Q.noteSkill('linear','match',false); Q.noteSkill('linear','match','half'); Q.noteSkill('linear','match',true);
+check(Q.loadProgress().linear.n===1 && Q.loadSkills().linear.match.n===3 && Q.loadSkills().linear.match.ok===1.5,'skill tracking preserves legacy progress');
+for(const form of ['__proto__','constructor','toString']) check(!Q.sanitizeQuiz({title:'Bad',tasks:[{type:'value',form,values:{},x0:1}]}),'reject inherited form '+form);
+for(const cat of Object.keys(CATEGORY_FORMS)) for(const level of ['easy','normal','advanced']) {
+  const q=Q.buildRandomQuiz(cat,10,['match','build','value','readoff','truefalse'],level);
+  check(q?.tasks.length===10 && new Set(q.tasks.map(t=>JSON.stringify([t.type,t.form,t.values,t.x0,t.what,t.statement]))).size===10,'unique differentiated tasks '+cat+' '+level);
+}
+const weak={linear:{match:{n:20,ok:0},value:{n:20,ok:20}}}; let match=0,value=0;
+for(let i=0;i<80;i++){const q=Q.adaptiveQuiz('linear',10,weak);check(q?.tasks.length===10 && q.tasks.every(t=>CATEGORY_FORMS.linear.includes(t.form)),'adaptive category');for(const t of q?.tasks??[]){if(t.type==='match')match++;if(t.type==='value')value++;}}
+check(match>value,'adaptive weights favour weaker skill');
+Q.resetProgress();check(!Object.keys(Q.loadSkills()).length&&!Object.keys(Q.loadProgress()).length,'reset both learning stores');
+const pdf=Q.pdfFromJpegs([{width:1,height:1,bytes:Uint8Array.of(255,216,255,217)}]);
+const bytes=Buffer.from(await pdf.arrayBuffer()), txt=bytes.toString('latin1'), xref=Number(txt.match(/startxref\n(\d+)/)?.[1]);
+check(pdf.type==='application/pdf' && txt.startsWith('%PDF-1.4') && txt.slice(xref,xref+4)==='xref','PDF header and xref');
+const entries=txt.slice(xref).split('\n').slice(3,8);entries.forEach((entry,i)=>check(txt.slice(Number(entry.slice(0,10))).startsWith(`${i+1} 0 obj`),'PDF object offset '+(i+1)));
+console.log('v8: Kompetenzen, Differenzierung, Import und PDF-Struktur geprueft.');
 process.exit(bad ? 1 : 0);
