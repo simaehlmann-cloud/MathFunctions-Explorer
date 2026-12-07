@@ -158,6 +158,7 @@
         <span class="fn-name" data-i18n="home.quizzes">Eigene Quizze</span>
         <span class="fn-desc" data-i18n="home.quizzesDesc">Aufgaben zusammenstellen, speichern und als Link weitergeben.</span>
       </button>
+      <button class="fn-card tool-card" type="button" id="card-teacher" data-feature="quizBuilder"><span class="tool-mark" aria-hidden="true">✎</span><span class="fn-name" data-i18n="teacher.title">Lehrermodus</span><span class="fn-desc" data-i18n="teacher.lead">Unterrichtsmaterialien erstellen.</span></button>
       <button class="fn-card tool-card" type="button" id="card-info" data-tool="info">
         <span class="tool-mark" aria-hidden="true">i</span>
         <span class="fn-name" data-i18n="home.about">Über MathFunctions Explorer</span>
@@ -537,6 +538,16 @@
 </div>
 
 <!-- ====================== EIGENE QUIZZE: LISTE ====================== -->
+<main id="screen-teacher" class="screen"><div class="page-inner">
+<button class="back-link" type="button" data-back="home" data-i18n="btn.back">Zurück</button><h1 data-i18n="teacher.title">Lehrermodus</h1>
+<p data-i18n="teacher.lead"></p><section class="editor-panel">
+<label for="teacher-category" data-i18n="quiz.rndCategory"></label><select id="teacher-category"></select>
+<label for="teacher-count" data-i18n="quiz.rndCount"></label><input id="teacher-count" type="number" min="3" max="30" value="10">
+<label for="teacher-level" data-i18n="teacher.level"></label><select id="teacher-level"><option value="basic" data-i18n="quiz.presetBasic"></option><option value="mixed" data-i18n="quiz.presetMixed"></option><option value="transfer" data-i18n="quiz.presetTransfer"></option></select>
+<label for="teacher-name" data-i18n="quiz.titleLabel"></label><input id="teacher-name" maxlength="80">
+<div class="action-row"><button id="btn-teacher-generate" class="btn-primary" data-i18n="quiz.rndMake"></button><button id="btn-teacher-library" class="btn-secondary" data-i18n="home.quizzes"></button></div></section>
+<section id="teacher-preview" class="editor-panel" hidden><h2 id="teacher-preview-title"></h2><ol id="teacher-preview-list"></ol><div class="action-row"><button id="btn-teacher-sheet" class="btn-primary" type="button" data-i18n="teacher.sheet"></button><button id="btn-teacher-solutions" class="btn-secondary" type="button" data-i18n="teacher.solutions"></button><button id="btn-teacher-save" class="btn-secondary" type="button" data-i18n="quiz.saveQuiz"></button><button id="btn-teacher-exam" class="btn-secondary" type="button" data-i18n="teacher.exam"></button></div></section>
+</div></main>
 <main id="screen-quizzes" class="screen">
   <div class="page-inner">
     <button class="back-link" type="button" data-back="home" data-i18n="btn.back">Zurück</button>
@@ -584,7 +595,7 @@
       </div>
     </section>
 
-    <section class="editor-panel"><h2 data-i18n="teacher.title">Lehrermodus</h2><p data-i18n="teacher.lead">Erstelle ein Quiz als Aufgabenpaket. Exportiere darunter ein Arbeitsblatt und ein separates Lösungsblatt.</p><p class="hint" data-i18n="teacher.exportHint">HTML-Dateien lassen sich im Browser öffnen und drucken. In iOS über das Teilen-Menü sichern oder weitergeben.</p></section>
+    <section class="editor-panel"><button id="btn-teacher-open" class="btn-primary" type="button" data-i18n="teacher.title">Lehrermodus</button><p data-i18n="teacher.lead">Erstelle ein Quiz als Aufgabenpaket. Exportiere darunter ein Arbeitsblatt und ein separates Lösungsblatt.</p><p class="hint" data-i18n="teacher.exportHint">HTML-Dateien lassen sich im Browser öffnen und drucken. In iOS über das Teilen-Menü sichern oder weitergeben.</p></section>
     <div id="quiz-list" class="quiz-list"></div>
   </div>
 </main>
@@ -745,6 +756,7 @@
     <h2 data-i18n="info.compareTitle">Kostenlos und Pro</h2>
     <p data-i18n="info.liteHint">Kostenlos sind lineare und exponentielle Funktionen. Pro erweitert den Funktionsumfang.</p>
     <h2 data-i18n="info.newsTitle">Was ist neu?</h2>
+    <p data-i18n="info.news770">7.7.0</p>
     <p data-i18n="info.news760">7.6.0: Lehrermodus und Arbeitsblätter.</p>
     <p data-i18n="info.news752">7.5.2: Informationen und Versionsanzeige verbessert; Seitenzoom in der App begrenzt.</p>
     <p data-i18n="info.news751">7.5.1: Quizimport und Bedienung überarbeitet.</p>

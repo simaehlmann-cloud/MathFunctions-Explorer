@@ -288,6 +288,23 @@ expect([...$('#info-features').children].every(li => li.textContent && !li.textC
        'Kein unuebersetzter Schluessel in der Funktionsliste');
 expect($('#info-lite-box').hidden === !LITE, 'Lite-Hinweis erscheint genau in der Lite-Ausgabe');
 
+// Dedicated teacher entry and direct generation, without saving test data.
+click('#btn-home'); await tick();
+click('#card-teacher'); await tick();
+if (LITE) {
+  expect($('#pro-dialog').open, 'Teacher mode requires Pro');
+  $('#pro-dialog').close('cancel'); await tick(); await tick();
+} else {
+  expect($('#screen-teacher').classList.contains('is-active'), 'Teacher screen opens');
+  $('#teacher-count').value = '3';
+  $('#teacher-level').value = 'basic';
+  click('#btn-teacher-generate'); await tick();
+  expect(!$('#teacher-preview').hidden && $('#teacher-preview-list').children.length === 3, 'Teacher preview generated');
+  click('#btn-teacher-exam'); await tick();
+  expect($('#screen-play').classList.contains('is-active'), 'Exam practice opens');
+}
+click('#btn-home'); await tick();
+click('#card-info'); await tick();
 // Quiz-Baukasten
 click('[data-back="home"]'); await tick();
 click('#card-quizzes'); await tick();

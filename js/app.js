@@ -23,13 +23,13 @@ const STORAGE_KEY = 'mfe:v3';
 const SESSION_KEY = 'mfe:session';
 const SESSION_MAX_AGE = 30 * 24 * 3600 * 1000;   // 30 Tage
 const CURVE_NAMES = ['f', 'g'];
-const SCREENS = ['home', 'app', 'quizzes', 'builder', 'play', 'info', 'learn', 'lesson'];
+const SCREENS = ['home', 'app', 'teacher', 'quizzes', 'builder', 'play', 'info', 'learn', 'lesson'];
 const BEAMER_SCALE = 1.55;
 /* Wird von tools/build-www.mjs aus package.json gesetzt; tools/check.mjs
    prueft, dass beide uebereinstimmen. Damit laesst sich an der App ablesen,
    welcher Stand tatsaechlich installiert ist - bisher liess sich das nur
    raten. */
-const APP_VERSION = '7.6.0';
+const APP_VERSION = '7.7.0';
 
 /** Voreinstellungen fuer den Ausschnitt. "Wachstum" ist der Fall, der vorher
  *  gar nicht darstellbar war: die App erklaert a = 100 bei einer
@@ -2558,6 +2558,7 @@ function bindEvents() {
   document.addEventListener('webkitfullscreenchange', onNativeFsChange);
 
 
+  $('#card-teacher').addEventListener('click', () => MFE.quiz.openTeacher());
   $('#card-quizzes').addEventListener('click', () => {
     if (!licence.has('quizBuilder')) { proHint(); return; }
     MFE.quiz.openList();

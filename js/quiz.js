@@ -1145,6 +1145,28 @@ function saveQuiz() {
 /* ==========================================================================
    7 · LISTE
    ========================================================================== */
+let teacherDraft = null;
+function openTeacher() {
+  if (!licence.has('quizBuilder') || !licence.has('randomQuiz')) { proHint(); return; }
+  const sel = $('#teacher-category'); sel.replaceChildren();
+  for (const cat of Object.keys(CATEGORY_FORMS)) {
+    if (!licence.has('cat.' + cat)) continue;
+    const o = document.createElement('option'); o.value = cat; o.textContent = t('cat.' + cat); sel.append(o);
+  }
+  teacherDraft = null; $('#teacher-preview').hidden = true; host.showScreen('teacher');
+}
+function generateTeacher() {
+  const cat = $('#teacher-category').value;
+  if (!licence.has('quizBuilder') || !licence.has('randomQuiz') || !licence.has('cat.' + cat)) { proHint(); return; }
+  const count = clamp(Math.round(Number($('#teacher-count').value) || 10), 3, MAX_TASKS);
+  teacherDraft = buildRandomQuiz(cat, count, QUIZ_PRESETS[$('#teacher-level').value] || QUIZ_PRESETS.mixed);
+  $('#teacher-preview').hidden = !teacherDraft;
+  if (!teacherDraft) { toast(t('quiz.rndFail')); return; }
+  teacherDraft.title = cleanText($('#teacher-name').value, MAX_TITLE) || teacherDraft.title;
+  $('#teacher-preview-title').textContent = teacherDraft.title;
+  const list = $('#teacher-preview-list'); list.replaceChildren();
+  for (const row of worksheetRows(teacherDraft)) { const li = document.createElement('li'); li.textContent = row.question; list.append(li); }
+}
 function openList() {
   $('#random-panel').hidden = true;
   host.showScreen('quizzes');
@@ -1268,8 +1290,9 @@ const player = { quiz: null, index: 0, score: 0, marks: [], locked: false,
 /** Punktzahl kann durch den zweiten Versuch halb sein. */
 const scoreText = (v) => fmt(Math.round(v * 2) / 2, 1);
 
-function startQuiz(quiz) {
+function startQuiz(quiz, exam = false) {
   if (!quiz || !quiz.tasks.length) { toast(t('quiz.needTask')); return; }
+  player.exam = exam;
   player.quiz = quiz;
   player.index = 0;
   player.score = 0;
@@ -1496,7 +1519,7 @@ function checkAnswer() {
   /* Ein zweiter Versuch, bevor die Loesung steht. Beim Nachbauen bleiben die
      Regler ohnehin stehen; bei Eingabefeldern bleibt der Text erhalten,
      damit die Nutzerin sieht, was sie geschrieben hat. */
-  if (!ok && player.attempt === 0) {
+  if (!player.exam && !ok && player.attempt === 0) {
     player.attempt = 1;
     const fb = $('#play-feedback');
     fb.className = 'feedback err';
@@ -1516,7 +1539,7 @@ function checkAnswer() {
 function answerByClick(correct, solution, clickedEl, correctEl, hint, chosenValues) {
   if (player.locked) return;
   const opts = $$('#play-body .quiz-opt');
-  if (!correct && player.attempt === 0 && opts.length > 2) {
+  if (!player.exam && !correct && player.attempt === 0 && opts.length > 2) {
     player.attempt = 1;
     player.wrongValues = chosenValues ?? null;
     if (clickedEl) { clickedEl.classList.add('is-wrong', 'is-tried'); clickedEl.disabled = true; }
@@ -1865,6 +1888,13 @@ function proHint() {
    10 · EREIGNISSE
    ========================================================================== */
 function bind() {
+  $('#btn-teacher-open').addEventListener('click', openTeacher);
+  $('#btn-teacher-library').addEventListener('click', openList);
+  $('#btn-teacher-generate').addEventListener('click', generateTeacher);
+  $('#btn-teacher-sheet').addEventListener('click', () => { if (teacherDraft) exportWorksheet(teacherDraft, false); });
+  $('#btn-teacher-solutions').addEventListener('click', () => { if (teacherDraft) exportWorksheet(teacherDraft, true); });
+  $('#btn-teacher-save').addEventListener('click', () => { if (teacherDraft && licence.has('quizBuilder') && upsert(teacherDraft)) toast(t('quiz.saved')); });
+  $('#btn-teacher-exam').addEventListener('click', () => { if (teacherDraft && licence.has('quizBuilder')) startQuiz(teacherDraft, true); });
   $('#quiz-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
@@ -1980,7 +2010,7 @@ function bind() {
 
   $('#btn-play-again').addEventListener('click', () => {
     $('#btn-play-again').hidden = true;
-    startQuiz(player.quiz);
+    startQuiz(player.quiz, player.exam);
   });
   $('#btn-play-back').addEventListener('click', () => {
     $('#btn-play-again').hidden = true;
@@ -2038,7 +2068,7 @@ function relabel() {
 
 return {
   backupSave, backupLoad,
-  init, openList, openBuilder, startQuiz, importFromHash, relabel,
+  init, openList, openTeacher, openBuilder, startQuiz, importFromHash, relabel,
   buildRandomQuiz, showQr, resultText, worksheetRows, worksheetHtml,
   loadAll, getQuiz, sanitizeQuiz, decodeQuiz, encodeQuiz, linkFor,
   randomValues, makeDistractors, eqText, TYPES,
