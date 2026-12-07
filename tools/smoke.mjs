@@ -1207,7 +1207,7 @@ if (LITE) {
   const cards = $$('.fn-card[data-feature]');
   const catCards = cards.filter(c => c.dataset.category);
   expect(catCards.length === 7, `sieben gesperrte Funktionsklassen (${catCards.length})`);
-  expect(cards.length === 8, `dazu der Quiz-Baukasten, also acht Sperren insgesamt (${cards.length})`);
+  expect(cards.length === 9, `mit Quiz-Baukasten und Lehrermodus neun Sperren insgesamt (${cards.length})`);
   expect(cards.every(c => c.classList.contains('is-locked')), 'alle gesperrten Karten tragen die Kennzeichnung');
   expect(cards.every(c => c.getAttribute('aria-disabled') === 'true'), 'und sind als gesperrt ausgezeichnet');
   expect($$('.fn-card:not([data-feature])').length === 6,
