@@ -817,6 +817,17 @@
      Der Code steht nur auf dem Geraet. Er wird gezeigt oder abgescannt -
      gesendet wird nichts. Die Pruefziffer schuetzt gegen Vertipper, nicht
      gegen Absicht; das ist im Klassenraum die richtige Groessenordnung. -->
+<dialog id="lp-reset-dialog" class="dialog" aria-labelledby="lp-reset-title">
+  <form method="dialog" class="dialog-inner">
+    <h3 id="lp-reset-title" data-i18n="lp.reset">Fortschritt zurücksetzen</h3>
+    <p data-i18n="lp.resetConfirm">Den Fortschritt in diesem Lernpfad wirklich löschen?</p>
+    <menu class="dialog-actions">
+      <button value="cancel" class="btn-ghost" type="submit" autofocus data-i18n="btn.cancel">Abbrechen</button>
+      <button value="reset" class="btn-primary" type="submit" data-i18n="lp.reset">Fortschritt zurücksetzen</button>
+    </menu>
+  </form>
+</dialog>
+
 <dialog id="lp-code-dialog" class="dialog">
   <div class="dialog-inner">
     <h3 data-i18n="lp.code.title">Lernpfad-Ergebnis</h3>

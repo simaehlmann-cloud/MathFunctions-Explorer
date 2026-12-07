@@ -1771,6 +1771,10 @@ if (LITE) {
   expect($$('#lp-steps h3')[0].textContent === '1. The basic parabola', 'Schritttitel auf Englisch');
   click('#btn-lang-de'); await tick();
   click('#btn-lp-reset'); await tick();
+  expect($('#lp-reset-dialog').open, 'Reset-Bestaetigungsdialog geoeffnet');
+  $('#lp-reset-dialog').close('reset');
+  $('#lp-reset-dialog').dispatchEvent(new window.Event('close'));
+  await tick();
   items = $$('#lp-steps .lp-step');
   expect(items[0].classList.contains('st-open') && items[1].classList.contains('st-locked'), 'Zuruecksetzen: wieder am Anfang');
   expect($('#lp-path-meta').textContent === '0 von 8 Schritten geschafft', 'Zuruecksetzen: Zaehler auf 0');
@@ -1926,6 +1930,10 @@ if (LITE) {
   click($('#lp-classes [data-path="linear"]')); await tick();
   expect($('#lp-path-meta').textContent === '6 von 6 Schritten geschafft', `linear: eigener Zaehler (${$('#lp-path-meta').textContent})`);
   click('#btn-lp-reset'); await tick();
+  expect($('#lp-reset-dialog').open, 'Reset-Bestaetigungsdialog geoeffnet');
+  $('#lp-reset-dialog').close('reset');
+  $('#lp-reset-dialog').dispatchEvent(new window.Event('close'));
+  await tick();
   expect(LP.core.countPassed('linear') === 0 && LP.core.countPassed('trig') === 6,
          'Zuruecksetzen betrifft nur den gewaehlten Pfad');
   expect(!errors.some(e => e.includes('console.error')), 'kein Fehler in der Konsole waehrend der Lernpfade');
