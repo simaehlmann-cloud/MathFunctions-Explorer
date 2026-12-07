@@ -133,4 +133,19 @@ const offlineQuiz = Q.sanitizeQuiz(legacy);
 check(Q.decodeQuiz(Q.linkFor(offlineQuiz))?.tasks.length === 1, 'Offline-Code ohne Website');
 delete window.cordova;
 console.log(bad ? `${bad} Fehler` : 'quiz.js Kodierung geprueft: keine Fehler.');
+// Teacher exports: separate answer document, escaped imported text, all task types.
+const sheetQuiz = { title: '<script>unsafe</script>', tasks: [
+  {type:'choice', question:'<img onerror=alert(1)>', options:['wrong','right'], correct:1},
+  ...['match','build','value','readoff','truefalse'].map(type => randTask(type))
+] };
+const rows = Q.worksheetRows(sheetQuiz);
+check(rows.length === 6 && rows[0].answer === 'right', 'worksheet answers');
+const student = Q.worksheetHtml(sheetQuiz, false, () => 'data:image/png;base64,AAAA');
+const answers = Q.worksheetHtml(sheetQuiz, true);
+check(!student.includes('<script>') && !student.includes('<img onerror=') && student.includes('&lt;script&gt;'), 'worksheet escaping');
+check(student.includes('data:image/png;base64,AAAA') && !answers.includes('data:image/png'), 'worksheet graph separation');
+check(answers.includes('right') && !answers.includes('wrong'), 'answer sheet correct choice');
+let rejected = false; try { Q.worksheetHtml(sheetQuiz, false, () => 'javascript:bad'); } catch { rejected = true; }
+check(rejected, 'worksheet rejects invalid graph URI');
+console.log('Arbeitsblatt-Export: Struktur und Escaping geprueft.');
 process.exit(bad ? 1 : 0);

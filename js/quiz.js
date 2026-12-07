@@ -1151,6 +1151,63 @@ function openList() {
   renderList();
 }
 
+/* Teacher worksheets: independent student and answer documents, no network. */
+function worksheetRows(quiz) {
+  return quiz.tasks.map(task => {
+    const equation = task.form ? eqText(task.form, task.values) : '';
+    const d = FUNCTIONS[task.form];
+    let question = '', answer = '', options = [], graph = false;
+    switch (task.type) {
+      case 'choice': question = task.question; options = task.options; answer = options[task.correct]; break;
+      case 'match': question = t('teacher.match'); graph = true;
+        options = [task.values, ...task.options].map(v => eqText(task.form, v));
+        answer = equation;
+        // Shuffle without mutating the saved quiz.
+        for (let i = options.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [options[i], options[j]] = [options[j], options[i]]; }
+        break;
+      case 'build': question = t('teacher.build'); graph = true; answer = equation; break;
+      case 'value': question = `${equation} — ${t('teacher.calculate')} f(${mfmt(task.x0)})`;
+        answer = `f(${mfmt(task.x0)}) = ${mfmt(d.f(task.x0, task.values), 6)}`; break;
+      case 'truefalse': question = task.statement; options = [t('quiz.true'), t('quiz.false')]; graph = true;
+        answer = t(task.answer ? 'quiz.true' : 'quiz.false'); break;
+      case 'readoff': question = `${t('teacher.read')} ${t('poi.' + task.what)}`; graph = true;
+        if (task.what === 'yint') { const y = d.f(0, task.values); answer = Number.isFinite(y) ? mfmt(y, 6) : t('teacher.undefined'); }
+        else if (task.what === 'vertex') { const v = d.vertex(task.values); answer = v ? `(${mfmt(v.x, 6)} | ${mfmt(v.y, 6)})` : t('teacher.undefined'); }
+        else { const v = task.view || viewFor(task.form); const roots = findZeros(x => d.f(x, task.values), v.xMin, v.xMax); answer = roots.length ? roots.map(x => mfmt(x, 6)).join('; ') : t('quiz.noRoot'); }
+        break;
+      default: throw new Error('Unsupported worksheet task');
+    }
+    return { question, answer, options, graph, task };
+  });
+}
+const escapeWorksheet = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function worksheetHtml(quiz, solutions, imageFor = () => '') {
+  const e = escapeWorksheet;
+  const title = `${quiz.title} – ${t(solutions ? 'teacher.solutions' : 'teacher.sheet')}`;
+  const rows = worksheetRows(quiz).map((r, i) => {
+    const image = !solutions && r.graph ? imageFor(r.task) : '';
+    if (!solutions && r.graph && !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image)) throw new Error('Missing graph');
+    return `<section><h2>${i + 1}. ${e(solutions ? t('teacher.answer') : r.question)}</h2>${solutions ? `<p>${e(r.answer)}</p>` : `${image ? `<img alt="${e(t('a11y.canvas'))}" src="${image}">` : ''}${r.options.length ? `<ul>${r.options.map(o => `<li>□ ${e(o)}</li>`).join('')}</ul>` : '<div class="lines"></div>'}`}</section>`;
+  }).join('');
+  return `<!doctype html><html lang="${MFE.i18n.lang === 'en' ? 'en' : 'de'}"><meta charset="utf-8"><title>${e(title)}</title><style>@page{size:A4;margin:16mm}body{font:15px system-ui,sans-serif;color:#111;max-width:180mm;margin:auto;padding:12px}h1{font-size:23px}h2{font-size:16px}section{break-inside:avoid;border-top:1px solid #bbb;padding:8px 0}img{width:100%;max-width:105mm;display:block}ul{list-style:none;padding-left:0}.lines{height:45px;border-bottom:1px solid #bbb}footer{margin-top:20px;font-size:12px}</style><h1>${e(title)}</h1>${solutions ? '' : `<p>${e(t('print.name'))}: ____________________ &nbsp; ${e(t('print.date'))}: __________</p>`}<p>${e(t('teacher.round'))}</p>${rows}<footer>MathFunctions Explorer</footer></html>`;
+}
+function exportWorksheet(quiz, solutions) {
+  if (!licence.has('quizBuilder') || !licence.has('export')) { proHint(); return; }
+  const root = document.documentElement;
+  const previous = root.getAttribute('data-theme');
+  try {
+    root.setAttribute('data-theme', 'light'); MFE.colors.clear();
+    const html = worksheetHtml(quiz, solutions, task => {
+      const canvas = document.createElement('canvas'); const g = new Graph(canvas);
+      g.bg = '#ffffff'; g.setSize(640, 380, 2);
+      drawScene(g, { curves: [{ form: task.form, values: task.values, color: '--graph' }], activeIndex: 0, view: task.view || viewFor(task.form), opts: BLANK_OPTS, scale: 1 });
+      return canvas.toDataURL('image/png');
+    });
+    MFE.ui.saveFile(new Blob([html], { type: 'text/html;charset=utf-8' }), solutions ? 'MFE-Loesungen.html' : 'MFE-Arbeitsblatt.html', 'text/html');
+  } catch (err) { console.warn('[worksheet]', err); toast(t('msg.exportFail')); }
+  finally { if (previous === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', previous); MFE.colors.clear(); }
+}
+
 function renderList() {
   const box = $('#quiz-list');
   box.replaceChildren();
@@ -1181,6 +1238,8 @@ function renderList() {
       ['play', 'quiz.start', 'btn-primary'],
       ['edit', 'quiz.edit', 'btn-secondary'],
       ['share', 'quiz.share', 'btn-secondary'],
+      ['worksheet', 'teacher.sheet', 'btn-secondary'],
+      ['solutions', 'teacher.solutions', 'btn-secondary'],
       ['del', 'quiz.delete', 'btn-ghost']
     ]) {
       const b = document.createElement('button');
@@ -1659,6 +1718,7 @@ function openRandomPanel() {
     label.append(box, span);
     list.append(label);
   }
+  $('#rnd-title').value = '';
   $('#rnd-preset').value = 'mixed';
   $('#random-panel').hidden = false;
   $('#random-panel').scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -1671,6 +1731,8 @@ function makeRandomQuiz() {
   const types = Array.from($('#rnd-type-list').querySelectorAll('input:checked')).map(b => b.value);
   if (!types.length) { toast(t('quiz.rndNoType')); return; }
   const quiz = buildRandomQuiz(cat, count, types);
+  const title = cleanText($('#rnd-title').value, MAX_TITLE);
+  if (quiz && title) quiz.title = title;
   if (!quiz) { toast(t('quiz.rndFail')); return; }
   if (upsert(quiz)) {
     $('#random-panel').hidden = true;
@@ -1812,6 +1874,8 @@ function bind() {
       case 'play': startQuiz(q); break;
       case 'edit': openBuilder(q.id); break;
       case 'share': showQr(q); break;
+      case 'worksheet': exportWorksheet(q, false); break;
+      case 'solutions': exportWorksheet(q, true); break;
       case 'del':
         if (confirm(t('quiz.confirmDelete', { title: q.title }))) { removeQuiz(q.id); renderList(); }
         break;
@@ -1975,7 +2039,7 @@ function relabel() {
 return {
   backupSave, backupLoad,
   init, openList, openBuilder, startQuiz, importFromHash, relabel,
-  buildRandomQuiz, showQr, resultText,
+  buildRandomQuiz, showQr, resultText, worksheetRows, worksheetHtml,
   loadAll, getQuiz, sanitizeQuiz, decodeQuiz, encodeQuiz, linkFor,
   randomValues, makeDistractors, eqText, TYPES,
   /* v6.6 - von app.js mitbenutzt: Ueben-Reiter / Wettkampf / Stand.
