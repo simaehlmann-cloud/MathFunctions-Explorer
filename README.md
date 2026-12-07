@@ -473,7 +473,7 @@ Achsen, y höchstens ±50. Damit war das Beispiel, das die App selbst erklärt �
 *„a = 100 bei einer Bakterienkultur"* — schlicht nicht darstellbar. Jetzt ist
 der Ausschnitt ein Rechteck aus vier Zahlen, dazu:
 
-- Zwei Finger zum Zoomen, Ziehen zum Verschieben, Doppeltipp, Mausrad
+- Zwei Finger zum Zoomen, Ziehen zum Verschieben, Mausrad
   (mit `Shift` nur waagerecht, mit `Alt` nur senkrecht), `+` und `−`
 - **Passend zoomen** rechnet den y-Bereich aus den tatsächlichen Werten aus.
   Ausreißer an Polstellen fallen über Quantile heraus, damit eine Hyperbel

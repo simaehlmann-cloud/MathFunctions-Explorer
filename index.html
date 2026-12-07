@@ -210,7 +210,7 @@
              drei Zeilen neben dem Graphen passen dagegen immer. -->
         <div id="value-strip" class="value-strip" hidden data-i18n-aria="a11y.valueStrip"></div>
 
-        <!-- Zoomen geht auch mit zwei Fingern, Mausrad und Doppeltipp.
+        <!-- Zoomen geht auch mit zwei Fingern, Mausrad.
              Die Knoepfe sind fuer alle Faelle, in denen das nicht geht. -->
         <div class="canvas-tools">
           <button id="btn-zoom-in"  class="map-btn" type="button" data-i18n-title="btn.zoomIn"  data-i18n-aria="btn.zoomIn">+</button>
@@ -804,6 +804,16 @@
      Der Code steht nur auf dem Geraet. Er wird gezeigt oder abgescannt -
      gesendet wird nichts. Die Pruefziffer schuetzt gegen Vertipper, nicht
      gegen Absicht; das ist im Klassenraum die richtige Groessenordnung. -->
+<dialog id="lp-reset-dialog" class="dialog" aria-labelledby="lp-reset-title">
+  <form method="dialog" class="dialog-inner">
+    <h3 id="lp-reset-title" data-i18n="lp.reset">Fortschritt zurücksetzen</h3>
+    <p data-i18n="lp.resetConfirm">Den Fortschritt in diesem Lernpfad wirklich löschen?</p>
+    <menu class="dialog-actions">
+      <button value="cancel" class="btn-secondary" autofocus data-i18n="btn.cancel">Abbrechen</button>
+      <button value="reset" class="btn-primary" data-i18n="lp.reset">Fortschritt zurücksetzen</button>
+    </menu>
+  </form>
+</dialog>
 <dialog id="lp-code-dialog" class="dialog">
   <div class="dialog-inner">
     <h3 data-i18n="lp.code.title">Lernpfad-Ergebnis</h3>

@@ -1390,3 +1390,7 @@ canvas.fn-thumb { height: clamp(58px, 17vw, 96px); }
 .lp-check { margin-top: 1.5rem; }
 .lp-check .form-row { margin-bottom: .5rem; }
 .lp-check input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; }
+
+/* 7.5.1: Doppeltipp-Zoom der Oberflaeche unterbinden; Graphgesten bleiben. */
+html, body, button, a, input, select, textarea, label, summary, .table-wrapper { touch-action: manipulation; }
+.quiz-import-input { width: 100%; box-sizing: border-box; font: inherit; font-size: max(16px, 1rem); resize: vertical; }
