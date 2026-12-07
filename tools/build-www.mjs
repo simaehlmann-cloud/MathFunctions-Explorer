@@ -92,6 +92,10 @@ async function main() {
   const LIC = '<script src="js/licence.js"></script>';
   if (html.split(LIC).length !== 2) throw new Error('Einbindung von js/licence.js nicht eindeutig gefunden - index.html geaendert?');
   html = html.replace(LIC, '<script src="cordova.js"></script>\n' + LIC);
+  // Native WebView: page zoom off; canvas pointer gestures remain independent.
+  const viewport = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+  if (!html.includes(viewport)) throw new Error('Viewport fehlt');
+  html = html.replace(viewport, viewport + ', maximum-scale=1.0, user-scalable=no');
   await writeFile(htmlPath, html);
 
   // 2 · Fassungsnummer aus package.json in die App schreiben. Von Hand

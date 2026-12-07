@@ -6,9 +6,9 @@
      Die Workflows haengen die Laufnummer an, damit jeder Upload eine neue
      Build-Nummer hat. -->
 <widget id="de.wisdompeak.mathfunctions"
-        version="7.5.1"
-        android-versionCode="70501"
-        ios-CFBundleVersion="70501"
+        version="7.5.2"
+        android-versionCode="70502"
+        ios-CFBundleVersion="70502"
         xmlns="http://www.w3.org/ns/widgets"
         xmlns:cdv="http://cordova.apache.org/ns/1.0">
 
@@ -51,6 +51,7 @@
     </platform>
 
     <platform name="ios">
+        <preference name="EnableViewportScale" value="false" />
         <!-- Wie FairSeat: StoreKit 2 braucht iOS 15 -->
         <preference name="deployment-target" value="15.0" />
         <!-- Das Kauf-Plugin ist in Swift geschrieben -->

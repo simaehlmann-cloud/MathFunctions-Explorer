@@ -41,6 +41,7 @@
   </button>
 
   <div class="header-controls">
+    <button id="btn-about" class="icon-btn" type="button" data-i18n-title="home.about" data-i18n-aria="home.about">ⓘ</button>
     <button id="btn-undo" class="icon-btn" type="button" data-i18n-title="btn.undo" data-i18n-aria="btn.undo">↶</button>
     <button id="btn-redo" class="icon-btn" type="button" data-i18n-title="btn.redo" data-i18n-aria="btn.redo">↷</button>
     <button id="btn-beamer" class="icon-btn" type="button" aria-pressed="false" data-i18n-title="a11y.beamer" data-i18n-aria="a11y.beamer">▣</button>
@@ -164,6 +165,7 @@
       </button>
     </div>
 
+    <p class="home-version" id="home-version"></p>
     <p class="home-note" data-i18n="home.privacy">Läuft vollständig auf deinem Gerät. Keine Anmeldung, keine Datenübertragung.</p>
     <p class="home-legal">
       <a href="impressum.html" data-i18n="legal.imprint">Impressum</a> ·
@@ -719,7 +721,11 @@
 <main id="screen-info" class="screen">
   <div class="page-inner">
     <button class="back-link" type="button" data-back="home" data-i18n="btn.back">Zurück</button>
-    <h1 class="page-title" data-i18n="home.about">Über MathFunctions Explorer</h1>
+    <div class="about-hero">
+      <img src="icons/icon-192.png" width="64" height="64" alt="">
+      <h1 class="page-title" data-i18n="home.about">Über MathFunctions Explorer</h1>
+      <p id="info-version" class="quiz-meta"></p>
+    </div>
 
     <p class="page-lead" data-i18n="info.lead">Am Regler ziehen und zusehen, wie sich die Kurve verändert – darum geht es.</p>
 
@@ -729,14 +735,23 @@
     <h2 data-i18n="info.featuresTitle">Was drin ist</h2>
     <ul id="info-features" class="info-list"></ul>
 
+    <h2 data-i18n="info.guideTitle">Bedienungsanleitung</h2>
+    <p data-i18n="info.guideExplore">Funktion wählen, Parameter verändern und den Graphen beobachten.</p>
+    <p data-i18n="info.guidePractice">Unter Üben Aufgabenprofile wählen und Quizze lösen.</p>
+    <h2 data-i18n="info.teachTitle">Tipps für den Unterricht</h2>
+    <p data-i18n="info.teach">Erst eine Vermutung formulieren, dann am Graphen überprüfen und begründen.</p>
+    <h2 data-i18n="info.compareTitle">Kostenlos und Pro</h2>
+    <p data-i18n="info.liteHint">Kostenlos sind lineare und exponentielle Funktionen. Pro erweitert den Funktionsumfang.</p>
+    <h2 data-i18n="info.newsTitle">Was ist neu?</h2>
+    <p data-i18n="info.news752">7.5.2: Informationen und Versionsanzeige verbessert; Seitenzoom in der App begrenzt.</p>
+    <p data-i18n="info.news751">7.5.1: Quizimport und Bedienung überarbeitet.</p>
+    <p data-i18n="info.news750">7.5.0: Aufgabenprofile und Lernfortschritt.</p>
     <h2 data-i18n="info.privacyTitle">Offline, ohne Konto, ohne Werbung</h2>
     <p data-i18n="info.privacy">Alles läuft auf dem Gerät: keine Anmeldung, keine Werbung, kein Tracking, keine Server. Nach der Installation funktioniert die App ohne Internetverbindung.</p>
 
     <h2 data-i18n="info.editionTitle">Deine Version</h2>
     <p id="info-edition" class="edition-line"></p>
-    <p id="info-version" class="quiz-meta"></p>
     <div id="info-lite-box" class="pro-box" hidden>
-      <p data-i18n="info.liteHint">Kostenlos sind lineare und exponentielle Funktionen mit den fertigen Quizzen. Pro schaltet alles andere frei.</p>
       <button id="btn-info-store" class="btn-primary" type="button" data-i18n="btn.buy">Pro freischalten</button>
       <button id="btn-info-restore" class="btn-ghost" type="button" data-i18n="btn.restore">Käufe wiederherstellen</button>
     </div>

@@ -1392,3 +1392,9 @@ canvas.fn-thumb { height: clamp(58px, 17vw, 96px); }
 .lp-check input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; }
 
 #quiz-import-code { width: 100%; min-height: 7rem; resize: vertical; font-size: 1rem; }
+
+/* About and version */
+.about-hero { text-align: center; margin: 1rem 0 1.5rem; }
+.about-hero img { border-radius: 14px; }
+.home-version { text-align: center; font-size: .85rem; }
+#btn-about { touch-action: manipulation; }

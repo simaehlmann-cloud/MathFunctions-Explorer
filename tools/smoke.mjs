@@ -1243,7 +1243,8 @@ if (LITE) {
 
 // --- Fassungsnummer sichtbar ----------------------------------------------
 click('#btn-home'); await tick();
-click('#card-info'); await tick();
+expect($('#home-version').textContent.includes(window.MFE.app.version), 'Startseite zeigt Version');
+click('#btn-about'); await tick();
 {
   const line = $('#info-version').textContent;
   expect(/\d+\.\d+\.\d+/.test(line), `die Info-Seite nennt die Fassung ("${line}")`);

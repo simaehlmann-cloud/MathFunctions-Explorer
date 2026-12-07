@@ -29,7 +29,7 @@ const BEAMER_SCALE = 1.55;
    prueft, dass beide uebereinstimmen. Damit laesst sich an der App ablesen,
    welcher Stand tatsaechlich installiert ist - bisher liess sich das nur
    raten. */
-const APP_VERSION = '7.5.1';
+const APP_VERSION = '7.5.2';
 
 /** Voreinstellungen fuer den Ausschnitt. "Wachstum" ist der Fall, der vorher
  *  gar nicht darstellbar war: die App erklaert a = 100 bei einer
@@ -2173,6 +2173,7 @@ function setMoreOpen(open, { scroll = false } = {}) {
    15 · INFO-BILDSCHIRM
    ========================================================================== */
 function renderInfo() {
+  $('#home-version').textContent = t('info.shortVersion', { v: APP_VERSION });
   const ul = $('#info-features');
   ul.replaceChildren();
   for (let i = 1; i <= 13; i++) {
@@ -2562,6 +2563,7 @@ function bindEvents() {
     MFE.quiz.openList();
   });
   $('#card-info').addEventListener('click', () => showScreen('info'));
+  $('#btn-about').addEventListener('click', () => showScreen('info'));
   $('#btn-goto-quizzes').addEventListener('click', () => {
     if (!licence.has('quizBuilder')) { proHint(); return; }
     MFE.quiz.openList();
