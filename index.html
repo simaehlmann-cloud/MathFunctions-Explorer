@@ -74,7 +74,19 @@
 <main id="screen-home" class="screen is-active">
   <div class="home-inner">
     <p class="eyebrow" data-i18n="home.eyebrow">Klasse 7 bis 13</p>
-    <h1 class="home-title" data-i18n="home.title">Welche Funktion willst du untersuchen?</h1>
+    <!-- Schwerpunkt der App: die Lernpfade. Grosse Karte "Weiterlernen" und
+         je Funktionsklasse ein Knopf mit Fortschritt (js/paths.js, renderHome). -->
+    <section class="learn-hero" aria-labelledby="home-learn-title">
+      <h1 class="home-title" id="home-learn-title" data-i18n="home.learnTitle">Funktionen selbstständig lernen</h1>
+      <button class="fn-card tool-card learn-hero-card" type="button" id="card-learn" data-tool="learn">
+        <span class="tool-mark" aria-hidden="true">&#x276F;</span>
+        <span class="fn-name" id="card-learn-name">Lernpfade</span>
+        <span class="fn-desc" id="card-learn-desc">Schritt für Schritt allein lernen: vermuten, entdecken, merken, üben.</span>
+      </button>
+      <div id="lp-home-paths" class="lp-home-paths" role="group" data-i18n-aria="lp.classes"></div>
+    </section>
+
+    <h2 class="home-sub home-explore-title" data-i18n="home.title">Frei erkunden: Welche Funktion willst du untersuchen?</h2>
 
     <!-- Die vier Klassen der Mittelstufe als grosse Karten, jede in ihrer
          eigenen Farbe. Die Reihenfolge ist fest (fachlich), auch wenn eine
@@ -143,11 +155,6 @@
 
     <h2 class="home-sub" data-i18n="home.more">Weiter geht es hier</h2>
     <div class="fn-grid fn-grid-tools">
-      <button class="fn-card tool-card" type="button" id="card-learn" data-tool="learn">
-        <span class="tool-mark" aria-hidden="true">&#x276F;</span>
-        <span class="fn-name" data-i18n="home.learn">Lernpfade</span>
-        <span class="fn-desc" data-i18n="home.learnDesc">Schritt für Schritt allein lernen: vermuten, entdecken, merken, üben.</span>
-      </button>
       <button class="fn-card tool-card" type="button" id="card-practice" data-tool="practice">
         <span class="tool-mark" aria-hidden="true">✓</span>
         <span class="fn-name" data-i18n="home.practice">Üben</span>
@@ -688,9 +695,11 @@
           <button id="btn-lp-discard" class="btn-ghost" type="button" data-i18n="lp.discard">Verwerfen</button>
         </div>
       </div>
+      <div class="action-row lp-top-actions">
+        <button id="btn-lp-continue" class="btn-primary" type="button" data-i18n="lp.continue">Weiterlernen</button>
+      </div>
       <ol id="lp-steps" class="lp-steps"></ol>
       <div class="action-row">
-        <button id="btn-lp-continue" class="btn-primary" type="button" data-i18n="lp.continue">Weiterlernen</button>
         <button id="btn-lp-code" class="btn-secondary" type="button" data-i18n="lp.code.btn">Ergebnis für die Lehrkraft</button>
         <button id="btn-lp-reset" class="btn-ghost" type="button" data-i18n="lp.reset">Fortschritt zurücksetzen</button>
       </div>
@@ -763,6 +772,7 @@
     <h2 data-i18n="info.compareTitle">Kostenlos und Pro</h2>
     <p data-i18n="info.liteHint">Kostenlos sind lineare und exponentielle Funktionen. Pro erweitert den Funktionsumfang.</p>
     <h2 data-i18n="info.newsTitle">Was ist neu?</h2>
+    <p data-i18n="info.news810"></p>
     <p data-i18n="info.news800"></p>
     <p data-i18n="info.news770">7.7.0</p>
     <p data-i18n="info.news760">7.6.0: Lehrermodus und Arbeitsblätter.</p>

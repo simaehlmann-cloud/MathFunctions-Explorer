@@ -308,6 +308,15 @@ if (LITE) {
   await new Promise(r=>setTimeout(r,350));
   expect(!$('#btn-play-again').hidden && !$('#play-score').parentElement.hidden, 'Expired exam finishes automatically');
   expect($$('#play-body .result-list li p').length===1, 'Exam includes solution for unanswered task');
+  expect($('#play-body .result-list li p').textContent.startsWith('Nicht beantwortet · Lösung: 4'),
+         `Exam summary line reads cleanly ("${$('#play-body .result-list li p').textContent}")`);
+  // 8.1: in der Pruefung bleibt die gewaehlte Antwort sichtbar, ohne Richtig/Falsch-Farbe
+  window.MFE.quiz.startQuiz({title:'Exam choice',tasks:[{type:'choice',question:'2+2?',options:['4','5','6'],correct:0}]},true,0);
+  await tick();
+  const examOpt = $$('#play-body .quiz-opt')[0];
+  click(examOpt); await tick();
+  expect(examOpt.classList.contains('is-chosen') && !$$('#play-body .is-correct, #play-body .is-wrong').length,
+         'Exam marks the chosen answer neutrally');
 }
 click('#btn-home'); await tick();
 click('#card-info'); await tick();
@@ -1180,7 +1189,10 @@ click('.fn-card[data-category="linear"]'); await tick();
 const setField = (id, v) => { const f = $(id); f.value = v; f.dispatchEvent(new window.Event('change', { bubbles: true })); };
 setField('#val-m', '3.25'); await tick();
 setField('#view-x1', '17'); await tick();
-await new Promise(r => setTimeout(r, 900));      // pushHistory + saveSession sind entprellt
+await new Promise(r => setTimeout(r, 50));
+// pushHistory (600 ms) und saveSession (800 ms) sind entprellt. Geht die App in
+// den Hintergrund, wird sofort gesichert - genau das prueft dieser Schritt.
+window.dispatchEvent(new window.Event('pagehide'));
 const saved = window.localStorage.getItem('mfe:session');
 expect(!!saved, 'Arbeitsstand wird gespeichert');
 if (saved) {
@@ -1618,6 +1630,16 @@ if (LITE) {
   window.localStorage.removeItem('mfe:paths');
   click('#btn-home'); await tick();
   expect(!$('#card-learn').classList.contains('is-locked'), 'Lernpfade sind im Browser frei');
+  // 8.1: Lernpfade stehen als Schwerpunkt ganz oben auf der Startseite.
+  const homeKids = Array.from($('.home-inner').children);
+  expect(homeKids.indexOf($('.learn-hero')) < homeKids.indexOf($('.fn-grid-main')),
+         'Startseite: Lernpfade stehen vor dem freien Erkunden');
+  expect($$('#lp-home-paths .lp-home-path').map(b => b.dataset.path).join() === 'linear,quadratic,exponential,trig',
+         'Startseite: je Klasse ein Lernpfad-Knopf');
+  expect($('#lp-home-paths [data-path="quadratic"] .lp-home-meta')?.textContent === '0 von 8 Schritten',
+         `Startseite: Fortschritt je Klasse ("${$('#lp-home-paths [data-path="quadratic"] .lp-home-meta')?.textContent}")`);
+  expect($('#card-learn-name').textContent === 'Lernpfad starten', `Startkarte ohne Fortschritt ("${$('#card-learn-name').textContent}")`);
+
   // Die Uebersicht oeffnet mit der Klasse, die im Explorer zuletzt offen war.
   const explorerCat = window.MFE.math.FUNCTIONS[$('#function-form').value]?.category;
   click('#card-learn'); await tick();
@@ -1630,6 +1652,13 @@ if (LITE) {
   expect(segs.length === 4, `vier Klassen in der Auswahl (${segs.length})`);
   expect(segs.filter(b => !b.disabled).map(b => b.dataset.path).join() === 'linear,quadratic,exponential,trig',
          'alle vier Klassen haben einen Lernpfad');
+  click('#btn-home'); await tick();
+  click($('#lp-home-paths [data-path="exponential"]')); await tick();
+  expect(learnActive() && $('#lp-classes .seg-btn.is-active')?.dataset.path === 'exponential',
+         'Startseite: Klassen-Knopf oeffnet die Uebersicht dieses Pfades');
+  expect($('#lp-classes [data-path="exponential"] .lp-class-sub')?.textContent === '0/4', 'Klassenwahl zeigt den Fortschritt');
+  expect($('#btn-lp-reset').hidden, 'ohne Fortschritt kein Zuruecksetzen-Knopf');
+  click($('#lp-classes [data-path="quadratic"]')); await tick();
   let items = $$('#lp-steps .lp-step');
   expect(items.length === 8, `acht Schritte in der Liste (${items.length})`);
   expect(items[0].classList.contains('st-open') && items.slice(1).every(li => li.classList.contains('st-locked')),
@@ -1656,8 +1685,14 @@ if (LITE) {
   expect(trace, 'Schritt 1 hat einen x-Regler fuer den Punkt');
   expect($$('#lesson-sliders .slider-row:not([hidden])').length === 1, 'nur der x-Regler ist sichtbar (keine Parameter)');
   expect($$('.lp-missions li').length === 3 && $('.lp-missions li.is-current'), 'drei Auftraege, der erste ist dran');
+  expect($('#lp-now') && $('#lesson-body').contains($('#lp-now')) && $('#lp-now-head').textContent === 'Auftrag 1 von 3',
+         'aktueller Auftrag steht ueber dem Graphen');
+  expect($('#lp-now-text').textContent.length > 5, 'mit dem Text des Auftrags');
+  expect(!act('skip'), 'Ueberspringen gibt es erst nach dem Tipp');
   click(act('hint')); await tick();
   expect($('#lesson-feedback').textContent.includes('mit sich selbst'), 'Tipp zum ersten Auftrag erscheint');
+  expect($('#lp-now-fb').textContent === $('#lesson-feedback').textContent, 'der Tipp steht auch im Auftragskasten');
+  expect(act('skip') && $('#lp-now-acts [data-act="now-skip"]'), 'nach dem Tipp laesst sich der Auftrag ueberspringen');
   // Ziehen ueber das Ziel hinweg (nur input) zaehlt nicht ...
   trace.value = '2'; trace.dispatchEvent(new window.Event('input', { bubbles: true })); await tick();
   expect(lesson().mission === 0, 'Vorbeiziehen am Ziel erledigt den Auftrag noch nicht');
@@ -1720,6 +1755,14 @@ if (LITE) {
   items = $$('#lp-steps .lp-step');
   expect(items[0].classList.contains('st-done') && items[1].classList.contains('st-open'), 'Uebersicht: 1 geschafft, 2 frei');
   expect($('#lp-path-meta').textContent === '1 von 8 Schritten geschafft', 'Fortschrittszeile zaehlt mit');
+  expect(!$('#btn-lp-reset').hidden, 'mit Fortschritt laesst er sich zuruecksetzen');
+  click('#btn-home'); await tick();
+  expect($('#card-learn-name').textContent === 'Weiterlernen: Quadratische Funktionen'
+         && $('#card-learn-desc').textContent.startsWith('Als Nächstes: Schritt 2'),
+         `Startkarte nennt den naechsten Schritt ("${$('#card-learn-name').textContent} / ${$('#card-learn-desc').textContent}")`);
+  expect($('#lp-home-paths [data-path="quadratic"] .lp-home-meta').textContent === '1 von 8 Schritten', 'Startseite zaehlt mit');
+  click('#card-learn'); await tick();
+  expect(learnActive() && $('#lp-classes .seg-btn.is-active')?.dataset.path === 'quadratic', 'Startkarte fuehrt in den laufenden Pfad');
 
   // --- Test statt Lernen, nicht bestanden -> Rueckverweis ------------------------
   click(items[3].querySelector('[data-act="test"]')); await tick();
@@ -1828,6 +1871,15 @@ if (LITE) {
     expect(lessonActive() && lesson().idx === 2 && lesson().phase === 'explore' && lesson().mission === 1 && lesson().guess === guess,
            'Fortsetzen: gleicher Schritt, gleicher Auftrag, gleiche Vermutung');
     expect($('#lp-val-d')?.value === '3', `Fortsetzen: der Regler steht wieder auf 3 (${$('#lp-val-d')?.value})`);
+    // Steckengeblieben: nach dem Tipp den Auftrag auslassen (keine Punkte im Entdecken)
+    click(act('hint')); await tick();
+    click(act('skip')); await tick();
+    expect(lesson().mission === 2 && lesson().skipped.join() === '1', 'Ueberspringen: weiter zum naechsten Auftrag');
+    expect($$('.lp-missions li')[1]?.classList.contains('is-skipped'), 'der ausgelassene Auftrag ist gekennzeichnet');
+    expect($('#lp-now-head').textContent === 'Auftrag 3 von 4' && !act('skip'), 'Auftragskasten zeigt den naechsten Auftrag, Ueberspringen erst wieder nach dem Tipp');
+    flush();
+    expect(JSON.stringify(stored()?.skipped) === '[1]', 'das Auslassen wird mitgesichert');
+    expect(LP.core.sanitizeLesson({ ...stored(), skipped: [1, 7, -1, 'x'] })?.skipped.join() === '1', 'fremde Werte beim Auslassen werden verworfen');
     // Ueben unterbrechen, mitten in einer Aufgabe
     for (const v of [-2, 2]) { typeParam('d', v); await tick(); }
     typeParam('d', -2); await tick();

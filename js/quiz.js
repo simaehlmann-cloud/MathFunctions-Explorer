@@ -530,6 +530,9 @@ function makeDistractors(form, correct, n = 3) {
     // Zwei Wertesaetze koennen denselben Graphen erzeugen (a = 0 bei der
     // Parabel). Eine solche "falsche" Antwort waere nicht falsch.
     if (sameCurve(form, values, correct)) return false;
+    // Streckfaktor oder Frequenz 0 ergibt eine Konstante wie "0·3ˣ + 1" -
+    // kein sinnvoller Ablenker (entstand bei a = −1 durch "knapp daneben").
+    if (d.params.some(p => ['stretch', 'freq', 'base'].includes(p.role) && values[p.id] === 0)) return false;
     seen.add(key);
     out.push(values);
     return true;
@@ -605,6 +608,17 @@ function diagnose(form, chosen, correct) {
 }
 
 const eqText = (form, v, name = 'f') => `${name}(x) = ${FUNCTIONS[form].rhs(v)}`;
+
+/** Fuer reinen Text ohne setMath (PDF, Loesungen, Ergebnisliste): "3^x"
+ *  ist Taschenrechner-Schreibweise und gehoert nicht aufs Arbeitsblatt. */
+const plainMath = (s) => String(s ?? '').replace(/\^x\b/g, '\u02e3').replace(/\^2\b/g, '\u00b2').replace(/\^3\b/g, '\u00b3');
+
+/** Zahl fuer das Loesungsblatt: hoechstens zwei Nachkommastellen, gerundete
+ *  Werte mit "≈". 2,333333 hilft beim Korrigieren niemandem. */
+function solNum(v) {
+  const r = Math.round(v * 100) / 100;
+  return Math.abs(v - r) > 1e-9 ? `\u2248 ${mfmt(r)}` : mfmt(r);
+}
 
 /** Kurzbeschreibung einer Aufgabe fuer die Liste im Editor. */
 function taskLabel(task) {
@@ -834,7 +848,7 @@ function renderSkills() {
   if (!rows.length) { const li = document.createElement('li'); li.textContent = t('quiz.progressNone'); box.append(li); }
   for (const e of rows) {
     const li = document.createElement('li');
-    li.textContent = `${t('cat.'+e.cat)} · ${eqText(e.form, defaultValues(e.form))} · ${t('type.'+e.type)} · ${Math.round(100*e.ok/e.n)}% (${e.n})`;
+    li.textContent = `${t('cat.'+e.cat)} · ${plainMath(eqText(e.form, defaultValues(e.form)))} · ${t('type.'+e.type)} · ${Math.round(100*e.ok/e.n)}% (${e.n})`;
     box.append(li);
   }
   $('#skill-recommend').textContent = rows.length ? t('adaptive.recommend', { cat: t('cat.'+rows[0].cat), type: t('type.'+rows[0].type) }) : t('adaptive.new');
@@ -913,7 +927,7 @@ function renderBuilder() {
 
     const label = document.createElement('span');
     label.className = 'task-label';
-    label.textContent = taskLabel(task);
+    label.textContent = plainMath(taskLabel(task));
 
     const kind = document.createElement('span');
     kind.className = 'task-kind';
@@ -1258,17 +1272,17 @@ function worksheetRows(quiz) {
         break;
       case 'build': question = t('teacher.build'); graph = true; answer = equation; break;
       case 'value': question = `${equation} — ${t('teacher.calculate')} f(${mfmt(task.x0)})`;
-        answer = `f(${mfmt(task.x0)}) = ${mfmt(d.f(task.x0, task.values), 6)}`; break;
+        answer = `f(${mfmt(task.x0)}) ${(() => { const s = solNum(d.f(task.x0, task.values)); return s.startsWith('\u2248') ? s : '= ' + s; })()}`; break;
       case 'truefalse': question = task.statement; options = [t('quiz.true'), t('quiz.false')]; graph = true;
         answer = t(task.answer ? 'quiz.true' : 'quiz.false'); break;
       case 'readoff': question = `${t('teacher.read')} ${t('poi.' + task.what)}`; graph = true;
-        if (task.what === 'yint') { const y = d.f(0, task.values); answer = Number.isFinite(y) ? mfmt(y, 6) : t('teacher.undefined'); }
-        else if (task.what === 'vertex') { const v = d.vertex?.(task.values); answer = v ? `(${mfmt(v.x, 6)} | ${mfmt(v.y, 6)})` : t('teacher.undefined'); }
-        else { const v = task.view || viewFor(task.form); const roots = findZeros(x => d.f(x, task.values), v.xMin, v.xMax); answer = roots.length ? roots.map(x => mfmt(x, 6)).join('; ') : t('quiz.noRoot'); }
+        if (task.what === 'yint') { const y = d.f(0, task.values); answer = Number.isFinite(y) ? solNum(y) : t('teacher.undefined'); }
+        else if (task.what === 'vertex') { const v = d.vertex?.(task.values); answer = v ? `(${solNum(v.x)} | ${solNum(v.y)})` : t('teacher.undefined'); }
+        else { const v = task.view || viewFor(task.form); const roots = findZeros(x => d.f(x, task.values), v.xMin, v.xMax); answer = roots.length ? roots.map(x => solNum(x)).join('; ') : t('quiz.noRoot'); }
         break;
       default: throw new Error('Unsupported worksheet task');
     }
-    return { question, answer, options, graph, task };
+    return { question: plainMath(question), answer: plainMath(answer), options: options.map(plainMath), graph, task };
   });
 }
 const escapeWorksheet = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1345,7 +1359,9 @@ function worksheetPdf(quiz, solutions) {
     const title=`${i+1}. ${solutions?t('teacher.answer'):row.question}`;
     font(30,true);const heading=lines(title,right-M).length*42;
     // Avoid separating the task heading from its graph on different pages.
-    ensure(heading+(row.graph&&!solutions?400:60));
+    // Ueberschrift, Graph und Ankreuzfelder gehoeren auf dieselbe Seite -
+    // vorher landeten die letzten Antworten einer Aufgabe auf der naechsten.
+    ensure(solutions ? heading+60 : heading+(row.graph?430:0)+(row.options.length?row.options.length*42:72)+20);
     ctx.strokeStyle='#bbb';ctx.beginPath();ctx.moveTo(M,y-34);ctx.lineTo(right,y-34);ctx.stroke();
     write(title,30,true);
     if(solutions)write(row.answer,29,false,15);
@@ -1353,7 +1369,7 @@ function worksheetPdf(quiz, solutions) {
       if(row.graph){
         const cv=document.createElement('canvas'),g=new Graph(cv);g.bg='#fff';g.setSize(640,380,1);
         drawScene(g,{curves:[{form:row.task.form,values:row.task.values,color:'--graph'}],activeIndex:0,view:row.task.view||viewFor(row.task.form),opts:BLANK_OPTS,scale:1});
-        ensure(390);ctx.drawImage(cv,M,y,640,380);y+=395;cv.width=1;cv.height=1;
+        ensure(390);ctx.drawImage(cv,M,y,640,380);y+=380+50; // fillText setzt auf die Grundlinie: Abstand fuer die erste Zeilecv.width=1;cv.height=1;
       }
       for(const opt of row.options)write(`□  ${opt}`,28,false,15);
       if(!row.options.length){ensure(72);y+=45;ctx.strokeStyle='#aaa';ctx.beginPath();ctx.moveTo(M,y);ctx.lineTo(right,y);ctx.stroke();y+=20;}
@@ -1555,13 +1571,13 @@ function renderTask() {
   }
 
   if (task.type === 'truefalse') {
-    prompt.textContent = task.statement;
+    setMath(prompt, task.statement);
     const grid = document.createElement('div');
     grid.className = 'options-grid two';
     for (const [val, key] of [['true', 'quiz.true'], ['false', 'quiz.false']]) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'quiz-opt';
+      b.className = 'quiz-opt is-text';
       b.dataset.tf = val;
       b.textContent = t(key);
       grid.append(b);
@@ -1571,7 +1587,7 @@ function renderTask() {
   }
 
   if (task.type === 'choice') {
-    prompt.textContent = task.question;
+    setMath(prompt, task.question);
     player.order = task.options.map((_, i) => i).sort(() => Math.random() - 0.5);
     const grid = document.createElement('div');
     grid.className = 'options-grid';
@@ -1716,6 +1732,9 @@ function answerByClick(correct, solution, clickedEl, correctEl, hint, chosenValu
     return;
   }
   opts.forEach(b => { b.disabled = true; });
+  // In der Pruefung gibt es keine Richtig/Falsch-Farbe - die gewaehlte
+  // Antwort muss trotzdem erkennbar sein.
+  if (player.exam) clickedEl?.classList.add('is-chosen');
   if (!player.exam) correctEl?.classList.add('is-correct');
   if (!correct && !player.exam) {
     clickedEl?.classList.add('is-wrong');
@@ -1779,8 +1798,16 @@ function showSummary() {
     const m = player.marks[i];
     li.className = m === true ? 'is-ok' : m === false ? 'is-err' : '';
     const sign = m === 'half' ? '\u00bd ' : '';
-    li.textContent = `${sign}${i + 1}. ${taskLabel(task)}`;
-    if (player.exam) { const answer=document.createElement('p'); answer.textContent=`${m===undefined?t('exam.unanswered'):m===true?t('quiz.right'):t('quiz.wrong')} — ${t('teacher.answer')}: ${worksheetRows({tasks:[task]})[0].answer}`; li.append(answer); }
+    li.textContent = `${sign}${i + 1}. ${plainMath(taskLabel(task))}`;
+    if (player.exam) {
+      // "Nicht ganz. Richtig ist: — Lösung: 4" las sich doppelt. Jetzt:
+      // "Falsch · Lösung: 4"
+      const answer = document.createElement('p');
+      answer.className = 'exam-answer';
+      const status = m === undefined || m === null ? t('exam.unanswered') : m === true ? t('exam.right') : t('exam.wrong');
+      answer.textContent = `${status} · ${t('teacher.answer')}: ${worksheetRows({ tasks: [task] })[0].answer}`;
+      li.append(answer);
+    }
     list.append(li);
   });
 
@@ -2045,7 +2072,7 @@ function resultText() {
   player.quiz.tasks.forEach((task, i) => {
     const m = player.marks[i];
     const sign = m === true ? '\u2713' : m === 'half' ? '\u00bd' : m === false ? '\u2717' : '\u2013';
-    lines.push(`${sign} ${i + 1}. ${taskLabel(task)}`);
+    lines.push(`${sign} ${i + 1}. ${plainMath(taskLabel(task))}`);
   });
   return lines.join('\n');
 }

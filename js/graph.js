@@ -765,7 +765,9 @@ function drawScene(g, scene) {
       g.line(x0, g.yMin, x0, g.yMax, { color: C('--trace'), width: 1, dash: [3, 4] });
       g.line(g.xMin, y0, g.xMax, y0, { color: C('--trace'), width: 1, dash: [3, 4] });
       g.point(x0, y0, C('--trace'), 7);
-      g.labelAt(x0, y0, `(${mfmt(x0)} | ${mfmt(y0)})`, C('--trace'), 'above');
+      // Auf der π-Achse auch die Stelle in π: (π/6 | 0,5) statt (0,52 | 0,5)
+      const xLabel = view.piAxis ? piLabel(x0) : mfmt(x0);
+      g.labelAt(x0, y0, `(${xLabel} | ${mfmt(y0)})`, C('--trace'), 'above');
       scene.traceInfo = { x: x0, y: y0 };
     }
   }

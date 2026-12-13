@@ -147,6 +147,29 @@ check(student.includes('data:image/png;base64,AAAA') && !answers.includes('data:
 check(answers.includes('right') && !answers.includes('wrong'), 'answer sheet correct choice');
 let rejected = false; try { Q.worksheetHtml(sheetQuiz, false, () => 'javascript:bad'); } catch { rejected = true; }
 check(rejected, 'worksheet rejects invalid graph URI');
+// 8.1: Arbeitsblatt in Schulschreibweise - kein "^", gerundete Loesungen.
+{
+  const expQuiz = { title: 'Exp', tasks: [
+    { type: 'match', form: 'exponential', values: { a: 1, b: 3, c: 1 }, options: [{ a: 2, b: 3, c: 1 }] },
+    { type: 'value', form: 'exponential', values: { a: 1, b: 1.5, c: 0 }, x0: -1 },
+    { type: 'value', form: 'linear', values: { m: 2, b: 1 }, x0: 3 }
+  ] };
+  const er = Q.worksheetRows(expQuiz);
+  check(er.every(r => ![r.question, r.answer, ...r.options].join(' ').includes('^')), 'worksheet without caret notation');
+  check(er[0].answer.includes('3\u02e3'), 'worksheet shows 3 with superscript x (' + er[0].answer + ')');
+  check(er[1].answer === 'f(\u22121) \u2248 0,67', 'rounded solution with approx sign (' + er[1].answer + ')');
+  check(er[2].answer === 'f(3) = 7', 'exact solution without approx sign (' + er[2].answer + ')');
+  const F = FUNCTIONS;
+  check(F.tangens.rhs({ a: 0.5, b: 1, c: Math.PI / 4, d: 1.25 }) === '0,5\u00b7tan(x \u2212 \u03c0/4) + 1,25', 'tangens in pi notation, single bracket');
+  check(F.tangens.rhs({ a: 1, b: 1, c: 0, d: 0 }) === 'tan(x)', 'tangens without x - 0');
+  check(F.linear.rhs({ m: 0, b: 4 }) === '4' && F.linear.rhs({ m: 0, b: 0 }) === '0', 'linear with m = 0 without 0*x');
+  for (let i = 0; i < 300; i++) {
+    for (const form of ['exponential', 'quad_vertex', 'sinus']) {
+      const v = Q.randomValues(form); v.a = -1;
+      check(Q.makeDistractors(form, v, 3).every(o => o.a !== 0), 'no distractor with stretch factor 0 (' + form + ')');
+    }
+  }
+}
 console.log('Arbeitsblatt-Export: Struktur und Escaping geprueft.');
 // v8: differentiation, skills, hostile imported form IDs and PDF structure.
 const storage = new Map();

@@ -439,7 +439,14 @@ function renderOverview() {
     b.className = 'seg-btn';
     b.dataset.path = cat;
     const has = !!PATHS[cat];
-    b.textContent = has ? t('cat.' + cat) : `${t('cat.' + cat)} · ${t('lp.soon')}`;
+    // Name und Fortschritt je Klasse: man sieht sofort, wo man schon war.
+    const name = document.createElement('span');
+    name.className = 'lp-class-name';
+    name.textContent = t('cat.' + cat);
+    const sub = document.createElement('span');
+    sub.className = 'lp-class-sub';
+    sub.textContent = has ? `${countPassed(cat)}/${PATHS[cat].steps.length}` : t('lp.soon');
+    b.append(name, sub);
     b.disabled = !has;
     b.classList.toggle('is-active', cat === overviewPath);
     b.setAttribute('aria-pressed', String(cat === overviewPath));
@@ -540,6 +547,78 @@ function renderOverview() {
   cont.classList.toggle('is-locked', next >= 0 && !stepFree(path.id, next));
   $('#lp-all-done').hidden = done < total;
   $('#btn-lp-code').disabled = done === 0;
+  // Ohne Fortschritt gibt es nichts zurueckzusetzen.
+  $('#btn-lp-reset').hidden = done === 0;
+}
+
+/* ==========================================================================
+   6b · STARTSEITE
+   Die Lernpfade sind der Schwerpunkt der App und stehen deshalb ganz oben:
+   eine grosse Karte "Weiterlernen" und je Klasse ein Knopf mit Fortschritt.
+   ========================================================================== */
+/** Mit welchem Pfad geht es weiter? Zuletzt gewaehlter Pfad, sonst der
+ *  erste mit Fortschritt, der noch nicht fertig ist, sonst fallback. */
+function homePath(fallback) {
+  const store = loadStore();
+  if (PATHS[overviewPath]) return overviewPath;
+  const started = CLASS_ORDER.find(c => PATHS[c] && countPassed(c, store) > 0 && nextOpen(c, store) >= 0);
+  return started ?? (PATHS[fallback] ? fallback : CLASS_ORDER.find(c => PATHS[c]));
+}
+
+function renderHome(fallback) {
+  const box = $('#lp-home-paths');
+  if (!box) return;
+  const store = loadStore();
+  box.replaceChildren();
+  for (const cat of CLASS_ORDER) {
+    const path = PATHS[cat];
+    if (!path) continue;
+    const done = countPassed(cat, store);
+    const n = path.steps.length;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lp-home-path';
+    b.dataset.path = cat;
+    b.dataset.cat = cat;
+    const name = document.createElement('span');
+    name.className = 'lp-home-name';
+    name.textContent = t('cat.' + cat);
+    const meta = document.createElement('span');
+    meta.className = 'lp-home-meta';
+    meta.textContent = t('lp.homeMeta', { n: done, m: n });
+    const bar = document.createElement('span');
+    bar.className = 'lp-home-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('span');
+    fill.style.width = `${Math.round((done / n) * 100)}%`;
+    bar.append(fill);
+    b.append(name, meta, bar);
+    b.addEventListener('click', () => openOverview(cat));
+    box.append(b);
+  }
+  // Die grosse Karte sagt, womit es weitergeht.
+  const pid = homePath(fallback);
+  const name = $('#card-learn-name');
+  const desc = $('#card-learn-desc');
+  if (!pid || !name || !desc) return;
+  const total = countPassed(pid, store);
+  const next = nextOpen(pid, store);
+  if (total === 0 && !CLASS_ORDER.some(c => PATHS[c] && countPassed(c, store) > 0)) {
+    name.textContent = t('lp.homeStart');
+    desc.textContent = t('home.learnDesc');
+  } else if (next < 0) {
+    name.textContent = t('lp.homeDone', { path: t(PATHS[pid].title) });
+    desc.textContent = t('lp.homeDoneDesc');
+  } else {
+    const s = PATHS[pid].steps[next];
+    name.textContent = t('lp.continue') + ': ' + t(PATHS[pid].title);
+    desc.textContent = t('lp.homeNext', { i: next + 1, title: txt(s.title, s.form) });
+  }
+}
+
+/** Startkarte: Uebersicht des Pfades, mit dem es weitergeht. */
+function openFromHome(fallback) {
+  openOverview(homePath(fallback));
 }
 
 /* ==========================================================================
@@ -550,7 +629,7 @@ const L = {
   // Vermuten
   predictOrder: [], guess: -1,
   // Entdecken
-  ctx: null, traceX: null, memo: {}, mission: 0, trail: [],
+  ctx: null, traceX: null, memo: {}, mission: 0, trail: [], hinted: false, skipped: [],
   // Ueben
   tasks: [], ti: 0, score: 0, marks: [], remedies: new Set(),
   attempt: 0, locked: false, order: [], tried: new Set(), wrongValues: null,
@@ -601,6 +680,8 @@ function resetExplore() {
   L.memo = {};
   L.mission = 0;
   L.trail = [];
+  L.hinted = false;
+  L.skipped = [];
   L.fb = null;
 }
 
@@ -616,6 +697,14 @@ function paintFeedback() {
   const text = typeof L.fb?.text === 'function' ? L.fb.text() : L.fb?.text;
   el.className = 'feedback' + (L.fb?.cls ? ' ' + L.fb.cls : '');
   setMath(el, text || '');
+  // Am Telefon steht die Rueckmeldung sonst unterhalb von Graph und Reglern,
+  // ausserhalb des Bildes. Im Entdecken erscheint sie deshalb zusaetzlich
+  // direkt im Auftragskasten ueber dem Graphen.
+  const now = $('#lp-now-fb');
+  if (now) {
+    now.className = 'feedback' + (L.fb?.cls ? ' ' + L.fb.cls : '');
+    setMath(now, text || '');
+  }
 }
 
 /** Knoepfe unter dem Schritt. Jede Phase setzt ihre eigenen. */
@@ -638,6 +727,7 @@ function renderHead() {
   const path = pathOf();
   const step = stepOf();
   $('#screen-lesson').dataset.cat = path.category;
+  $('#screen-lesson').dataset.phase = L.mode === 'test' ? 'practice' : L.phase;
   $('#lesson-kicker').textContent = `${t(path.title)} · ${t('lp.stepN', { i: L.idx + 1, n: path.steps.length })}`;
   $('#lesson-title').textContent = txt(step.title, step.form);
   const ol = $('#lesson-phases');
@@ -692,6 +782,7 @@ function renderPredict() {
   grid.className = 'options-grid';
   L.predictOrder.forEach((src, pos) => {
     const b = MFE.quiz.optionButton(pos, txt(step.predict.options[src], step.form));
+    b.classList.add('is-text');
     b.addEventListener('click', () => {
       L.guess = src;
       L.phase = 'explore';
@@ -719,6 +810,7 @@ function renderExplore() {
   showStage(true, { sliders: true, equation: true });
   if (L.guess >= 0) para('lp-guess', t('lp.yourGuess', { g: guessText() }));
   if (step.exploreLead) para('page-lead', txt(step.exploreLead, step.form));
+  $('#lesson-body').append(missionCard());
 
   // Regler: nur die freien Parameter sind sichtbar.
   const box = $('#lesson-sliders');
@@ -744,18 +836,97 @@ function renderExplore() {
   exploreActions();
 }
 
-function exploreActions() {
+/** Die Knoepfe des Entdeckens. Sie stehen zweimal: unten (breite Ansicht,
+ *  #lesson-actions) und im Auftragskasten ueber dem Graphen (Telefon). */
+function exploreActionList() {
   const step = stepOf();
   const done = L.mission >= step.missions.length;
-  const acts = [];
-  if (done) acts.push({ act: 'to-rule', label: t('lp.toRule'), fn: () => { L.phase = 'rule'; L.fb = null; renderLesson(); } });
-  else acts.push({ act: 'hint', kind: 'secondary', label: t('lp.hint'), fn: showHint });
-  setActions(acts);
+  if (done) return [{ act: 'to-rule', label: t('lp.toRule'), fn: toRule }];
+  const acts = [{ act: 'hint', kind: 'secondary', label: t('lp.hint'), fn: showHint }];
+  // Wer trotz Tipp nicht weiterkommt, darf den Auftrag auslassen. Punkte gibt
+  // es im Entdecken nicht - haengenbleiben waere beim Alleinlernen das Ende.
+  if (L.hinted) acts.push({ act: 'skip', kind: 'ghost', label: t('lp.skipMission'), fn: skipMission });
+  return acts;
 }
+
+function exploreActions() {
+  const list = exploreActionList();
+  setActions(list);
+  const row = $('#lp-now-acts');
+  if (!row) return;
+  row.replaceChildren();
+  for (const a of list) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = a.kind === 'secondary' ? 'btn-secondary' : a.kind === 'ghost' ? 'btn-ghost' : 'btn-primary';
+    b.dataset.act = 'now-' + a.act;
+    b.textContent = a.label;
+    b.addEventListener('click', a.fn);
+    row.append(b);
+  }
+}
+
+function toRule() { L.phase = 'rule'; L.fb = null; renderLesson(); }
 
 function showHint() {
   const m = stepOf().missions[L.mission];
-  if (m) setFeedback('', txt(m.hint, formOf()));
+  if (!m) return;
+  L.hinted = true;
+  setFeedback('', txt(m.hint, formOf()));
+  exploreActions();
+}
+
+function skipMission() {
+  const step = stepOf();
+  if (L.phase !== 'explore' || L.mission >= step.missions.length) return;
+  L.skipped.push(L.mission);
+  L.mission++;
+  L.hinted = false;
+  renderMissions();
+  if (L.mission >= step.missions.length) finishExplore();
+  else setFeedback('', t('lp.missionSkipped'));
+  exploreActions();
+  saveLesson();
+}
+
+/** Kasten ueber dem Graphen: der aktuelle Auftrag, seine Knoepfe und die
+ *  Rueckmeldung - alles, was man beim Ziehen am Regler sehen muss. */
+function missionCard() {
+  const box = document.createElement('section');
+  box.className = 'lp-now';
+  box.id = 'lp-now';
+  const head = document.createElement('p');
+  head.className = 'lp-now-head';
+  head.id = 'lp-now-head';
+  const text = document.createElement('p');
+  text.className = 'lp-now-text';
+  text.id = 'lp-now-text';
+  const fb = document.createElement('p');
+  fb.id = 'lp-now-fb';
+  fb.className = 'feedback';
+  fb.setAttribute('aria-hidden', 'true');     // vorgelesen wird #lesson-feedback
+  const acts = document.createElement('div');
+  acts.className = 'action-row lp-now-acts';
+  acts.id = 'lp-now-acts';
+  box.append(head, text, fb, acts);
+  return box;
+}
+
+function paintMissionCard() {
+  const head = $('#lp-now-head');
+  const text = $('#lp-now-text');
+  if (!head || !text) return;
+  const step = stepOf();
+  const n = step.missions.length;
+  if (L.mission >= n) {
+    head.textContent = t('lp.exploreDone');
+    text.textContent = '';
+    text.hidden = true;
+  } else {
+    head.textContent = t('lp.missionN', { i: L.mission + 1, n });
+    text.hidden = false;
+    setMath(text, txt(step.missions[L.mission].text, step.form));
+  }
 }
 
 function traceRow(tr) {
@@ -789,26 +960,28 @@ function traceRow(tr) {
 }
 
 function renderMissions() {
+  paintMissionCard();
   const ul = L.missionList;
   if (!ul?.isConnected) return;
   const step = stepOf();
   ul.replaceChildren();
   step.missions.forEach((m, i) => {
     const li = document.createElement('li');
+    const skipped = L.skipped.includes(i);
     const state = i < L.mission ? 'done' : i === L.mission ? 'current' : 'todo';
-    li.className = 'is-' + state;
+    li.className = 'is-' + state + (skipped ? ' is-skipped' : '');
     if (state === 'current') li.setAttribute('aria-current', 'step');
     const mark = document.createElement('span');
     mark.className = 'lp-mark';
     mark.setAttribute('aria-hidden', 'true');
-    mark.textContent = state === 'done' ? '✓' : String(i + 1);
+    mark.textContent = state === 'done' ? (skipped ? '–' : '✓') : String(i + 1);
     const text = document.createElement('span');
     setMath(text, txt(m.text, step.form));
     li.append(mark, text);
     if (state === 'done') {
       const sr = document.createElement('span');
       sr.className = 'sr-only';
-      sr.textContent = ` (${t('lp.missionDone')})`;
+      sr.textContent = ` (${t(skipped ? 'lp.missionSkippedShort' : 'lp.missionDone')})`;
       li.append(sr);
     }
     ul.append(li);
@@ -843,6 +1016,7 @@ function onExploreCommit() {
   if (!m.check(s, L.memo)) return;
   m.done?.(s, L.memo);
   L.mission++;
+  L.hinted = false;
   renderMissions();
   if (L.mission >= step.missions.length) finishExplore();
   else setFeedback('ok', t('lp.missionDone'));
@@ -948,6 +1122,7 @@ function renderTask() {
     L.order.forEach((src, pos) => {
       const b = MFE.quiz.optionButton(pos, optionText(task.options[src], task.graph?.form ?? step.form));
       b.dataset.src = String(src);
+      if (!task.options[src].eq) b.classList.add('is-text');
       if (L.tried.has(pos)) { b.classList.add('is-wrong', 'is-tried'); b.disabled = true; }
       if (L.locked) {
         b.disabled = true;
@@ -1050,7 +1225,6 @@ function answerChoice(pos) {
   const ok = src === task.correct;
   if (!ok) {
     const { why, concept } = explainWrong(task, src);
-    const remedy = remedyText(concept);
     if (task.options[src]?.eq) L.wrongValues = task.options[src].eq;
     if (L.attempt === 0 && task.options.length > 2) {
       L.attempt = 1;
@@ -1059,7 +1233,9 @@ function answerChoice(pos) {
       renderLesson();
       return;
     }
-    finishTask(false, [why, remedy]);
+    // Rueckverweis erst, wenn die Aufgabe endgueltig falsch ist: wer im
+    // zweiten Versuch richtig liegt, bekommt keine Wiederholung empfohlen.
+    finishTask(false, [why, remedyText(concept)]);
     return;
   }
   finishTask(true);
@@ -1357,8 +1533,13 @@ function sanitizeLesson(raw, now = Date.now()) {
     traceX: null,
     memo: {},
     mission: isInt(raw.mission, 0, step.missions.length) ? raw.mission : 0,
-    trail: []
+    trail: [],
+    skipped: [],
+    hinted: raw.hinted === true
   };
+  if (Array.isArray(raw.skipped)) {
+    out.skipped = [...new Set(raw.skipped.filter(i => isInt(i, 0, out.mission - 1)))].slice(0, step.missions.length);
+  }
   if (!out.values) return null;
   if (step.trace) {
     const x = raw.traceX;
@@ -1413,7 +1594,7 @@ function snapshotLesson(open) {
     pid: L.pid, idx: L.idx, mode: L.mode, phase: L.phase,
     guess: L.guess, predictOrder: L.predictOrder,
     values: { ...L.ctx.values }, traceX: L.traceX, memo: { ...L.memo },
-    mission: L.mission, trail: L.trail
+    mission: L.mission, trail: L.trail, skipped: L.skipped.slice(), hinted: L.hinted
   };
   if (L.phase === 'practice') {
     Object.assign(snap, {
@@ -1463,6 +1644,8 @@ function restoreLesson(st) {
   L.memo = { ...st.memo };
   L.mission = st.mission;
   L.trail = st.trail.map(v => ({ ...v }));
+  L.skipped = (st.skipped ?? []).slice();
+  L.hinted = st.hinted === true && st.phase === 'explore';
   L.result = null;
   L.phase = st.phase;
   if (st.phase === 'practice') {
@@ -1681,6 +1864,7 @@ function init(hooks) {
 
 return {
   init, register, openOverview, openLesson, onShow, onScreen, relabel, redraw, resumeOnStart,
+  renderHome, openFromHome,
   /* Baukasten fuer die Inhaltsdateien */
   kit: { pick, shuffle, near, round4, eqOptions, variants, sameCurve, matchEqTask, buildTask, trueFalseTask },
   /* Fuer tools/paths-test.mjs und tools/smoke.mjs */
@@ -1694,7 +1878,7 @@ return {
     return { pid: L.pid, idx: L.idx, mode: L.mode, phase: L.phase, mission: L.mission, memo: { ...L.memo },
              guess: L.guess, ti: L.ti, score: L.score, order: L.order.slice(),
              task: L.tasks[L.ti] ?? null, count: L.tasks.length, result: L.result,
-             remedies: [...L.remedies] };
+             remedies: [...L.remedies], skipped: L.skipped.slice(), hinted: L.hinted };
   }
 };
 })();

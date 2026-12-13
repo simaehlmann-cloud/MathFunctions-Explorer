@@ -18,6 +18,13 @@ funktioniert auch (`file://`), nur ohne Service Worker.
 
 ---
 
+## 8.1.0 – Lernpfade als Schwerpunkt
+
+Lernpfade stehen ganz oben auf der Startseite (Weiterlernen-Karte, Fortschritt je
+Klasse), der aktuelle Auftrag steht über dem Graphen, Aufträge lassen sich nach dem
+Tipp überspringen. Fehlerbehebungen: Zoomknöpfe im iPhone-Querformat, sofortiges
+Sichern des Arbeitsstands beim Wegschalten. Siehe [TESTVERSION-8.1.0.md](TESTVERSION-8.1.0.md).
+
 ## 8.0.0 – Release-Kandidat
 
 Kompaktere Bedienung auf kleinen Displays, adaptives Training und lokale

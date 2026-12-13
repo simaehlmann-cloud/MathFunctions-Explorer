@@ -29,7 +29,7 @@ const BEAMER_SCALE = 1.55;
    prueft, dass beide uebereinstimmen. Damit laesst sich an der App ablesen,
    welcher Stand tatsaechlich installiert ist - bisher liess sich das nur
    raten. */
-const APP_VERSION = '8.0.0';
+const APP_VERSION = '8.1.0';
 
 /** Voreinstellungen fuer den Ausschnitt. "Wachstum" ist der Fall, der vorher
  *  gar nicht darstellbar war: die App erklaert a = 100 bei einer
@@ -164,7 +164,15 @@ const saveSettings = debounce(() => {
    eigenen Schluessel, damit ein beschaedigter Eintrag nicht auch die
    Einstellungen mitreisst.
    -------------------------------------------------------------------------- */
-const saveSession = debounce(() => {
+const saveSession = debounce(() => writeSession(), 800);
+
+/** Sofort sichern, ohne Entprellung (App geht in den Hintergrund). */
+function flushSession() {
+  saveSession.cancel();
+  writeSession();
+}
+
+function writeSession() {
   try {
     localStorage.setItem(SESSION_KEY, JSON.stringify({
       at: Date.now(),
@@ -181,7 +189,7 @@ const saveSession = debounce(() => {
       tab: currentTab
     }));
   } catch { /* Speicher voll oder gesperrt: der Stand ist ein Komfort, kein Muss */ }
-}, 800);
+}
 
 /** Liest den Stand zurueck. Jeder Wert wird geprueft: der Eintrag kann von
  *  einer aelteren Fassung stammen, von Hand veraendert oder halb geschrieben
@@ -704,6 +712,11 @@ function applyCatColor() {
 
 /** Beschreibung der Uebungskarte auf der Startseite: geuebt wird immer die
  *  Klasse, die gerade im Explorer offen ist. */
+/** Lernpfad-Bereich der Startseite (Fortschritt je Klasse, Weiterlernen). */
+function renderHomePaths() {
+  MFE.paths.renderHome(FUNCTIONS[curve(0).form]?.category);
+}
+
 function renderPracticeCard() {
   const el = $('#card-practice-desc');
   if (!el) return;
@@ -2359,6 +2372,7 @@ function applyLanguage() {
   paintFullscreenButtons();
   MFE.quiz.relabel();
   MFE.paths.relabel();
+  renderHomePaths();
   if (quiz.answer) renderQuizOptions();
   if (practice.ctx) renderSliderGroup($('#practice-params'), practice.ctx);
 }
@@ -2415,7 +2429,7 @@ function applyScreen(which) {
   }
   if (which !== 'app') { stopPlay(); stopHAnim(); stopRace({ keepSummary: false }); }
   if (which === 'app') requestAnimationFrame(() => { measureChrome(); mainGraph.measure(); render(); });
-  if (which === 'home') { renderPracticeCard(); requestAnimationFrame(drawThumbs); }
+  if (which === 'home') { renderPracticeCard(); renderHomePaths(); requestAnimationFrame(drawThumbs); }
   if (which === 'info') renderInfo();
   MFE.quiz.onScreen(which);
   // Lernpfade zeichnen selbst - auch beim Zurueck-Knopf, der nur applyScreen ruft.
@@ -2541,8 +2555,9 @@ function bindEvents() {
   $('#card-practice').addEventListener('click', () => showScreen('app', 'quiz'));
   // Die Uebersicht ist immer offen - gesperrt sind einzelne Schritte (paths.js).
   $('#card-learn').addEventListener('click', () => {
-    // Mit der Klasse beginnen, die zuletzt im Explorer offen war.
-    MFE.paths.openOverview(FUNCTIONS[curve(0).form]?.category);
+    // Weiter im zuletzt bearbeiteten Pfad; ohne Fortschritt mit der Klasse,
+    // die zuletzt im Explorer offen war.
+    MFE.paths.openFromHome(FUNCTIONS[curve(0).form]?.category);
   });
 
   $('#btn-table-toggle').addEventListener('click', toggleTable);
@@ -2896,13 +2911,19 @@ function bindEvents() {
     if (!document.hidden) return;
     stopPlay(); stopHAnim();
     if (race.on) stopRace({ keepSummary: false });
+    flushSession();
   });
+  // iOS beendet eine App im Hintergrund ohne Vorwarnung. Der Arbeitsstand
+  // wird sonst erst 1,4 s nach der letzten Aenderung geschrieben (zwei
+  // entprellte Schritte) - wer sofort wegwischt, verlor die letzte Eingabe.
+  addEventListener('pagehide', flushSession);
 
   addEventListener('mfe:licence-changed', (e) => {
     markProFeatures();
     updateExplorer();
     renderInfo();
     MFE.paths.relabel();      // Pro-Abzeichen an den Lernpfad-Schritten
+    renderHomePaths();
     if (e.detail?.owned) {
       $('#pro-dialog').open && $('#pro-dialog').close('cancel');
       toast(t('msg.proUnlocked'));

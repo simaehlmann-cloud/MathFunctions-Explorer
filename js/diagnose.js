@@ -181,10 +181,11 @@ const MISCONCEPTIONS = [
     make: (v) => ({
       promptKey: 'mis.sin.period',
       answers: unique([
-        { label: mfmt(r(2 * Math.PI / v.b)), correct: true },
+        // In π-Schreibweise wie im Schulbuch: 4π statt 12,57
+        { label: MFE.math.piLabel(2 * Math.PI / v.b), correct: true },
         { label: mfmt(v.b), mis: 'sin.periodIsB' },
-        { label: mfmt(r(2 * Math.PI * v.b)), mis: 'sin.periodTimesB' },
-        { label: mfmt(r(2 * Math.PI)), mis: 'sin.periodAlways2Pi' }
+        { label: MFE.math.piLabel(2 * Math.PI * v.b), mis: 'sin.periodTimesB' },
+        { label: MFE.math.piLabel(2 * Math.PI), mis: 'sin.periodAlways2Pi' }
       ])
     })
   },
@@ -196,7 +197,7 @@ const MISCONCEPTIONS = [
     needs: (v) => Math.abs(v.c) > 0.3,
     make: (v) => ({
       promptKey: 'mis.sin.shift',
-      promptVars: { c: mfmt(v.c) },
+      promptVars: { c: MFE.math.piLabel(v.c) },
       answers: unique([
         { label: v.c > 0 ? 'mis.answer.right' : 'mis.answer.left', correct: true, raw: true },
         { label: v.c > 0 ? 'mis.answer.left' : 'mis.answer.right', mis: 'shift.direction', raw: true },

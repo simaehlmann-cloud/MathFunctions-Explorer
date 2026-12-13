@@ -127,7 +127,8 @@ const FUNCTIONS = {
     ],
     tokens: () => [P('m'), T(' \u00b7 x + '), P('b')],
     f: (x, v) => v.m * x + v.b,
-    rhs: (v) => tidy(`${coef(v.m)}x ${term(v.b)}`),
+    // m = 0: "f(x) = 4" statt "f(x) = 0·x + 4" (kommt als Ablenker vor)
+    rhs: (v) => (v.m === 0 ? mfmt(v.b) : tidy(`${coef(v.m)}x ${term(v.b)}`)),
     handles: (v, u) => {
       const k = gapU(u);
       return [
@@ -274,7 +275,8 @@ const FUNCTIONS = {
       if (Math.abs(k - Math.round(k)) < 1e-12) return NaN;
       return v.a * Math.tan(arg) + v.d;
     },
-    rhs: (v) => tidy(`${coef(v.a)}tan(${coef(v.b)}(x ${v.c < 0 ? '+ ' + mfmt(-v.c) : '\u2212 ' + mfmt(v.c)})) ${term(v.d)}`),
+    // Wie beim Sinus: π/4 statt 0,79, keine Doppelklammer bei b = 1, kein "x − 0".
+    rhs: (v) => tidy(`${coef(v.a)}tan(${sinArg(v.b, v.c)}) ${term(v.d)}`),
     /* Polstellen liegen bei c + (pi/2 + k\u00b7pi) / b. Es sind unendlich viele -
        zurueckgegeben werden nur die im sichtbaren Bereich, sonst waere die
        Liste nicht endlich. */

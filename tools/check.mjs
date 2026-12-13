@@ -38,7 +38,7 @@ for (const f of SCRIPTS) js += await read(f) + '\n';
 // Nur woertliche Selektoren; alles Zusammengesetzte wird zur Laufzeit gebaut.
 const wanted = new Set([...js.matchAll(/\$\('#([A-Za-z][\w-]*)'/g)].map(m => m[1]));
 // IDs, die die Skripte selbst erzeugen (Regler, Editorfelder, Abspieler).
-const generated = /^(ed-|pl-|pr-|slider-|val-|editor-|play-answer|play-canvas)/;
+const generated = /^(ed-|pl-|pr-|slider-|val-|editor-|play-answer|play-canvas|lp-now-)/;
 for (const id of [...wanted].sort()) {
   if (htmlIds.has(id) || generated.test(id)) continue;
   note(`ID "#${id}" wird im JavaScript gesucht, steht aber nicht in index.html`);

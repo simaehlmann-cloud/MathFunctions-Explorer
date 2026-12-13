@@ -6,15 +6,15 @@
      Die Workflows haengen die Laufnummer an, damit jeder Upload eine neue
      Build-Nummer hat. -->
 <widget id="de.wisdompeak.mathfunctions"
-        version="8.0.0"
-        android-versionCode="80000"
-        ios-CFBundleVersion="80000"
+        version="8.1.0"
+        android-versionCode="80100"
+        ios-CFBundleVersion="80100"
         xmlns="http://www.w3.org/ns/widgets"
         xmlns:cdv="http://cordova.apache.org/ns/1.0">
 
     <!-- short = Name unter dem Icon. Der volle Name waere dort abgeschnitten. -->
     <name short="MathFunctions">MathFunctions Explorer</name>
-    <description>Interaktiver Funktionenplotter für den Mathematikunterricht: Funktionen erkunden, Ableitung und Sekante, Quizze und Wettkampf. Läuft vollständig offline.</description>
+    <description>Funktionen selbstständig lernen: Lernpfade zu linearen, quadratischen, Exponential- und trigonometrischen Funktionen, dazu ein freier Funktionen-Explorer mit Quizzen. Läuft vollständig offline.</description>
     <author email="smaehlmann.appdev@gmail.com">Wisdompeak Apps – Simon Mählmann</author>
 
     <content src="index.html" />
