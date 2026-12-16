@@ -29,7 +29,7 @@ const BEAMER_SCALE = 1.55;
    prueft, dass beide uebereinstimmen. Damit laesst sich an der App ablesen,
    welcher Stand tatsaechlich installiert ist - bisher liess sich das nur
    raten. */
-const APP_VERSION = '8.1.0';
+const APP_VERSION = '8.2.0';
 
 /** Voreinstellungen fuer den Ausschnitt. "Wachstum" ist der Fall, der vorher
  *  gar nicht darstellbar war: die App erklaert a = 100 bei einer
@@ -2105,7 +2105,11 @@ function printWorksheet() {
 
 async function shareLink() {
   if (!licence.has('share')) { proHint(); return; }
-  const url = MFE.ui.publicBase() + buildHash();
+  // In der App gibt es kein Ziel fuer einen Link (keine Web-Fassung mehr,
+  // seit das Repo privat ist). Der Knopf ist dort ausgeblendet (applyEdition).
+  const base = MFE.ui.publicBase();
+  if (!base) return;
+  const url = base + buildHash();
   try { await navigator.clipboard.writeText(url); toast(t('msg.copied')); }
   catch { toast(t('msg.copyFail')); }
 }
@@ -2202,15 +2206,41 @@ function renderInfo() {
   }
   const full = licence.isFull();
   const store = licence.storeApp();
-  $('#info-edition').textContent = t(!store ? 'info.edition.free' : full ? 'info.edition.full' : 'info.edition.lite');
+  const school = licence.school();
+  $('#info-edition').textContent = t(school ? 'info.edition.school'
+    : !store ? 'info.edition.free' : full ? 'info.edition.full' : 'info.edition.lite');
   $('#info-version').textContent = t('info.version', {
     v: APP_VERSION,
-    e: t(!store ? 'info.ed.open' : full ? 'info.ed.full' : 'info.ed.free'),
+    e: t(school ? 'info.ed.school' : !store ? 'info.ed.open' : full ? 'info.ed.full' : 'info.ed.free'),
     p: window.cordova ? t('info.platform.app') : t('info.platform.web')
   });
   // Kaufen und Wiederherstellen nur dort, wo es einen Kauf gibt.
   $('#info-lite-box').hidden = !store || full;
   paintBuyButtons();
+}
+
+/* --------------------------------------------------------------------------
+   Ausgabe und Plattform. Einmal beim Start, VOR applyLanguage(): Es werden
+   nur data-i18n-Schluessel getauscht und Elemente ausgeblendet, die Texte
+   setzt danach applyLanguage() in der richtigen Sprache.
+   · Schulversion: kein Abschnitt "Kostenlos und Pro", kein Pro-Hinweis.
+   · App (iOS/Android): kein "Link kopieren" - ein Link aus der App fuehrte
+     auf eine Web-Fassung, die es nicht mehr gibt.
+   -------------------------------------------------------------------------- */
+function applyEdition() {
+  if (licence.school()) {
+    document.documentElement.dataset.edition = 'schule';
+    const desc = $('#card-info .fn-desc');
+    if (desc) desc.dataset.i18n = 'home.aboutDescSchool';
+    for (const id of ['#info-compare-title', '#info-compare-text']) {
+      const el = $(id);
+      if (el) el.hidden = true;
+    }
+  }
+  if (!MFE.ui.publicBase()) {
+    const b = $('#btn-share');
+    if (b) b.hidden = true;
+  }
 }
 
 /* ==========================================================================
@@ -3092,6 +3122,7 @@ function init() {
   });
 
   bindEvents();
+  applyEdition();
   measureChrome();
   markProFeatures();
   syncViewInputs();

@@ -19,6 +19,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /* LITE heisst hier: iOS-App, Pro noch nicht gekauft. Der Name ist aus der
    Zeit der zwei Ausgaben geblieben; die Pruefungen dahinter gelten weiter. */
 const LITE = process.argv[2] === 'locked';
+/* SCHULE: Schulversion als iOS-App (nur sinnvoll auf einer Kopie nach
+   tools/make-schule.mjs - tools/schule-test.mjs ruft es so auf). */
+const SCHULE = process.argv[2] === 'schule';
 
 const errors = [];
 const vc = new VirtualConsole();
@@ -141,7 +144,7 @@ if (!window.navigator.clipboard) {
    genau wie auf dem Geraet. */
 const storeCalls = [];
 let storeOwned = false;
-if (LITE) {
+if (LITE || SCHULE) {
   window.cordova = { platformId: 'ios' };
   try { window.localStorage.removeItem('mfe:pro'); } catch {}
 }
@@ -189,6 +192,49 @@ const expect = (cond, what) => { checks.push([!!cond, what]); if (!cond) errors.
 /* ---- Ablauf ------------------------------------------------------------ */
 await tick();
 expect($('#screen-home').classList.contains('is-active'), 'Startseite ist sichtbar');
+
+/* ---- Schulversion: eigener, kurzer Durchlauf ---------------------------- */
+if (SCHULE) {
+  const L = window.MFE.licence;
+  const T = (k) => window.MFE.i18n.t(k);
+  expect(L.EDITION === 'schule' && L.school(), 'Schulversion: EDITION ist schule');
+  expect(!L.storeApp() && L.isFull(), 'Schulversion: keine Store-App, voller Umfang');
+  expect([...L.LOCKED].every(f => L.has(f)), 'Schulversion: jede sonst gesperrte Funktion ist frei');
+  expect(window.MFE.billing.status() === 'web', `Schulversion: kein Kaufzustand (${window.MFE.billing.status()})`);
+  const buy = await window.MFE.billing.purchase();
+  expect(!buy.ok && buy.reason === 'web', 'Schulversion: Kauf laeuft ins Leere, ohne Plugin-Aufruf');
+  window.document.dispatchEvent(new window.Event('deviceready'));
+  await tick();
+  expect(!$$('.is-locked').length, `Schulversion: nirgends ein PRO-Abzeichen (${$$('.is-locked').length})`);
+  expect($('#card-info .fn-desc').textContent === T('home.aboutDescSchool'), 'Schulversion: Startseite verspricht kein Pro');
+  expect($('#btn-share').hidden, 'Schulversion (App): "Code oder Link kopieren" ausgeblendet');
+  click('#card-info'); await tick();
+  expect($('#screen-info').classList.contains('is-active'), 'Schulversion: Info-Bildschirm offen');
+  expect($('#info-edition').textContent === T('info.edition.school'), 'Schulversion: Ausgabe wird genannt');
+  expect($('#info-version').textContent.includes(T('info.ed.school')), 'Schulversion: Versionszeile nennt die Schulversion');
+  expect($('#info-lite-box').hidden, 'Schulversion: kein Kauf- und Wiederherstellen-Knopf');
+  expect($('#info-compare-title').hidden && $('#info-compare-text').hidden, 'Schulversion: kein Abschnitt "Kostenlos und Pro"');
+  click('#btn-lang-en'); await tick();
+  expect($('#info-edition').textContent === T('info.edition.school') && /School edition/.test($('#info-edition').textContent),
+         'Schulversion: Ausgabe auch auf Englisch');
+  click('#btn-lang-de'); await tick();
+  click('#btn-home'); await tick();
+  click('.fn-card[data-category="trig"]'); await tick();
+  expect($('#screen-app').classList.contains('is-active') && !$('#pro-dialog').open,
+         'Schulversion: trigonometrische Funktionen oeffnen ohne Kaufhinweis');
+  click('#card-learn'); await tick();
+  expect(!$('#pro-dialog').open, 'Schulversion: Lernpfade ohne Kaufhinweis');
+  expect(typeof window.MFEStore === 'undefined', 'Schulversion: kein Kauf-Plugin vorhanden');
+
+  const failed = checks.filter(([ok]) => !ok);
+  console.log(`Schulversion : ${checks.length - failed.length}/${checks.length} Pruefungen bestanden`);
+  if (errors.length) {
+    console.error('Fehler:');
+    for (const e of [...new Set(errors)]) console.error('  · ' + e);
+    process.exit(1);
+  }
+  process.exit(0);
+}
 
 // --- Einmaliger Wechsel auf die Voreinstellungen von 7.1 -------------------
 {
@@ -2105,11 +2151,15 @@ if (LITE) {
   window.MFE.billing.refresh(); await tick();
   expect(window.MFE.licence.isFull(), 'App Store nicht erreichbar: Pro bleibt erhalten');
 
-  // Links aus der App zeigen ins Web, nicht auf app://localhost
-  expect(window.MFE.ui.publicBase().startsWith('https://'), 'Links aus der App zeigen auf die Web-Fassung');
+  // Seit 8.2.0 gibt es keine Web-Fassung mehr: In der App kein Link-Ziel,
+  // "Code oder Link kopieren" ist ausgeblendet (Quizze: Code und QR-Code).
+  expect(window.MFE.ui.publicBase() === null, 'in der App gibt es keine Link-Adresse (keine Web-Fassung)');
+  expect($('#btn-share').hidden, 'in der App ist "Code oder Link kopieren" ausgeblendet');
   expect($('#btn-print').hidden, 'Drucken ist in der App verborgen (WKWebView druckt nicht)');
 } else {
   expect(window.MFE.ui.publicBase() === 'https://example.org/', 'im Browser zeigen Links auf die eigene Adresse');
+  expect(!$('#btn-share').hidden, 'im Browser ist "Code oder Link kopieren" sichtbar');
+  expect(!window.MFE.licence.school() && !$('#info-compare-title').hidden, 'normale App: Abschnitt "Kostenlos und Pro" sichtbar');
   expect(!$('#btn-print').hidden, 'Drucken ist im Browser sichtbar');
 }
 

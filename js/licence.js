@@ -34,6 +34,14 @@ window.MFE = window.MFE || {};
 
 MFE.licence = (() => {
 
+  /* Ausgabe der App. Im Repo steht IMMER 'standard' (kostenlos + Kauf "Pro").
+     tools/make-schule.mjs setzt im iOS-Workflow 'schule': eigene App
+     (de.wisdompeak.mathfunctions.schule) mit festem Kaufpreis im App Store,
+     alles frei, ohne In-App-Kauf. Grund wie bei Zirkelwerk: Apple School
+     Manager kann keine In-App-Kaeufe - Schulen koennten Pro auf verwalteten
+     iPads sonst nicht freischalten. tools/check.mjs prueft den Wert. */
+  const EDITION = 'standard';
+
   /** Muss exakt so in App Store Connect angelegt sein (Typ: nicht verbrauchbar). */
   const PRODUCT_ID = 'de.wisdompeak.mathfunctions.pro';
 
@@ -65,8 +73,11 @@ MFE.licence = (() => {
     'learnPaths'      // Lernpfade zum selbststaendigen Lernen
   ]);
 
-  /** Laeuft die App als iOS-App mit App-Store-Kauf? */
-  const storeApp = () => !!window.cordova && window.cordova.platformId === 'ios';
+  /** Schulversion: alles frei, kein Kauf, keine Pro-Hinweise. */
+  const school = () => EDITION === 'schule';
+
+  /** Laeuft die App als iOS-App mit App-Store-Kauf? Die Schulversion nie. */
+  const storeApp = () => !school() && !!window.cordova && window.cordova.platformId === 'ios';
 
   let owned = false;
   try { owned = localStorage.getItem(OWNED_KEY) === '1'; } catch { /* privater Modus */ }
@@ -90,6 +101,8 @@ MFE.licence = (() => {
     /** Tatsaechlich gekauft (nur in der iOS-App sinnvoll). */
     owned: () => owned,
     storeApp,
+    school,
+    EDITION,
     setOwned,
     PRODUCT_ID,
     LOCKED
