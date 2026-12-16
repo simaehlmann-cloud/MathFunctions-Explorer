@@ -6,7 +6,7 @@
 
 - [ ] Startseite: PRO-Abzeichen an quadratischen und trigonometrischen Funktionen (ohne Kauf)
 - [ ] Explorer: Knopf „Code oder Link kopieren“ ist **nicht** mehr zu sehen
-- [ ] Info-Bildschirm: Abschnitt „Kostenlos und Pro“ sichtbar, Kaufknopf mit Preis 7,99 €
+- [ ] Info-Bildschirm: Abschnitt „Kostenlos und Pro“ sichtbar, Kaufknopf mit Preis 3,99 €
       (sobald das Produkt in App Store Connect angelegt ist)
 - [ ] Kauf, Abbruch und „Käufe wiederherstellen“ wie bisher
 - [ ] „Was ist neu?“ zeigt den Eintrag 8.2.0

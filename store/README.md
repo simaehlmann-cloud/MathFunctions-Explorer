@@ -6,8 +6,8 @@ Zwei Apps aus demselben Quelltext (Muster: Zirkelwerk):
 |---|---|---|
 | Name DE / EN | MathFunctions Explorer | MathFunctions Explorer Schule / … School |
 | Bundle-ID | `de.wisdompeak.mathfunctions` | `de.wisdompeak.mathfunctions.schule` |
-| Preis | kostenlos | **Einmalpreis – noch festzulegen** (siehe unten) |
-| In-App-Kauf | `de.wisdompeak.mathfunctions.pro`, nicht verbrauchbar, **7,99 €** | keiner, kein StoreKit im Build |
+| Preis | kostenlos | **7,99 €** einmalig, mit Bildungsrabatt (siehe unten) |
+| In-App-Kauf | `de.wisdompeak.mathfunctions.pro`, nicht verbrauchbar, **3,99 €** | keiner, kein StoreKit im Build |
 | Build | Actions → *Build MathFunctions Explorer (iOS)* → Edition `normal` | dasselbe mit Edition `schule` |
 | Provisioning-Secret | `IOS_PROVISIONING_PROFILE` | `IOS_PROVISIONING_PROFILE_SCHULE` |
 
@@ -37,7 +37,7 @@ Texte: [TEXTE.md](TEXTE.md) (Quelle `texte.json`, `npm run store:texte`).
 
 1. App → Monetarisierung → In-App-Käufe → **+** → *Nicht verbrauchbar*
 2. Referenzname `Pro`, Produkt-ID exakt **`de.wisdompeak.mathfunctions.pro`**
-3. Preis: **7,99 €** (Preisstufe in Euro wählen; Apple rechnet die anderen Länder um –
+3. Preis: **3,99 €** (Preisstufe in Euro wählen; Apple rechnet die anderen Länder um –
    die App zeigt immer den Store-Preis, nie einen eingebauten)
 4. Lokalisierung DE und EN: Anzeigename/Beschreibung aus TEXTE.md
 5. Familienfreigabe: empfehlenswert einschalten (wie bei Zirkelwerk). Achtung: lässt sich
@@ -51,9 +51,9 @@ Texte: [TEXTE.md](TEXTE.md) (Quelle `texte.json`, `npm run store:texte`).
   (vorher unter developer.apple.com als Identifier anlegen; die Capability *In-App Purchase*
   ist dort Standard und stört nicht – entscheidend ist, dass kein Kaufcode im Build steckt,
   und das prüft der Workflow).
-- Preis unter *Preise und Verfügbarkeit*. Für Apple School Manager den Haken **„Für
+- Preis unter *Preise und Verfügbarkeit*: **7,99 €**. Für Apple School Manager den Haken **„Für
   Bildungseinrichtungen zum reduzierten Preis verfügbar“** setzen: Schulen zahlen ab 20
-  Lizenzen 50 % des Listenpreises. **Das geht nur, bevor die App zum ersten Mal genehmigt
+  Lizenzen 50 % des Listenpreises (also 3,99 € je Lizenz). **Das geht nur, bevor die App zum ersten Mal genehmigt
   ist** – also vor dem ersten Einreichen erledigen.
 - Die App ist automatisch auch in Apple School Manager erhältlich (Verteilung „Öffentlich“).
 - Eigenes App-Store-Profil → Secret `IOS_PROVISIONING_PROFILE_SCHULE` anlegen.
@@ -124,9 +124,9 @@ die echte App im iOS-Modus (`window.cordova.platformId = 'ios'`).
    dann prüfen: `https://simaehlmann-cloud.github.io/rechtliches/mathfunctions/datenschutz.html`
    zeigt die Erklärung (Stand Dezember 2026, mit Schulversion).
 3. App Store Connect (normale App): Version 8.2.0 anlegen, Datenschutz- und Support-URL auf
-   die neuen Adressen umstellen, Texte, Screenshots, Videos, Kauf „Pro“ (7,99 €).
+   die neuen Adressen umstellen, Texte, Screenshots, Videos, Kauf „Pro“ (3,99 €).
 4. Workflow iOS mit Edition `normal` starten → TestFlight → zur Prüfung einreichen.
-5. Schulversion: App anlegen, Preis + Bildungsrabatt, Workflow mit Edition `schule`.
+5. Schulversion: App anlegen, Preis 7,99 € + Bildungsrabatt (vor der ersten Genehmigung!), Workflow mit Edition `schule`.
 6. **Erst danach** das Repo MathFunctions-Explorer auf privat stellen (Settings → General →
    Danger Zone → Change visibility). Damit verschwindet die alte Web-Fassung unter
    `simaehlmann-cloud.github.io/MathFunctions-Explorer/` – die App braucht sie seit 8.2.0

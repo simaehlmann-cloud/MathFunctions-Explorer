@@ -745,7 +745,7 @@ Interne Tester sofort, externe nach einer Beta-Prüfung.
 - Voraussetzung: Vertrag **Kostenpflichtige Apps** aktiv (Steuer- und Bankdaten).
   Gilt auch für eine kostenlose App mit Kauf. Kann dauern.
 - App → **Monetarisierung → In-App-Käufe → +** → Typ **Nicht verbrauchbar**,
-  Produkt-ID **`de.wisdompeak.mathfunctions.pro`** (exakt so), Preis **7,99 €**,
+  Produkt-ID **`de.wisdompeak.mathfunctions.pro`** (exakt so), Preis **3,99 €**,
   Anzeigename/Beschreibung DE und EN, Screenshot des Kauf-Dialogs für die Prüfung.
 - Den ersten Kauf **zusammen mit einer App-Version** einreichen.
 - In TestFlight wird nichts abgebucht. Ohne angelegtes Produkt meldet die App
