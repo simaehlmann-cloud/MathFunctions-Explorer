@@ -29,7 +29,7 @@ const BEAMER_SCALE = 1.55;
    prueft, dass beide uebereinstimmen. Damit laesst sich an der App ablesen,
    welcher Stand tatsaechlich installiert ist - bisher liess sich das nur
    raten. */
-const APP_VERSION = '8.1.0';
+const APP_VERSION = '8.2.0';
 
 /** Voreinstellungen fuer den Ausschnitt. "Wachstum" ist der Fall, der vorher
  *  gar nicht darstellbar war: die App erklaert a = 100 bei einer
@@ -2105,7 +2105,11 @@ function printWorksheet() {
 
 async function shareLink() {
   if (!licence.has('share')) { proHint(); return; }
-  const url = MFE.ui.publicBase() + buildHash();
+  // In der App gibt es kein Ziel fuer einen Link (keine Web-Fassung mehr,
+  // seit das Repo privat ist). Der Knopf ist dort ausgeblendet (applyEdition).
+  const base = MFE.ui.publicBase();
+  if (!base) return;
+  const url = base + buildHash();
   try { await navigator.clipboard.writeText(url); toast(t('msg.copied')); }
   catch { toast(t('msg.copyFail')); }
 }
@@ -2117,8 +2121,57 @@ function proHint(kind) {
   const key = kind === 'cat' ? 'msg.proCat' : kind === 'calculus' ? 'msg.needCalculus'
             : kind === 'path' ? 'msg.proPath' : 'msg.pro';
   toast(t(key));
+  openProDialog(false);
+}
+
+/** Kaufdialog mit der Vorstellung von Pro. intro: von selbst geoeffnet
+ *  (andere Ueberschrift, kein "Das gehoert zu Pro"). */
+function openProDialog(intro) {
+  const title = $('#pro-title');
+  if (title) { title.dataset.i18n = intro ? 'pro.introTitle' : 'pro.title'; title.textContent = t(title.dataset.i18n); }
+  const text = $('#pro-text');
+  if (text) { text.dataset.i18n = intro ? 'pro.introText' : 'pro.text'; text.textContent = t(text.dataset.i18n); }
   paintBuyButtons();
   MFE.nav.openDialog($('#pro-dialog'));
+  // Wer Pro schon gesehen hat, bekommt die Vorstellung nicht noch einmal von selbst.
+  try { localStorage.setItem(PRO_INTRO_KEY, '1'); } catch {}
+}
+
+/* --------------------------------------------------------------------------
+   Vorstellung von Pro (nur iOS-App ohne Kauf, nie in der Schulversion).
+   Einmal von selbst: nach dem ersten bestandenen Lernpfad-Schritt oder nach
+   PRO_INTRO_AFTER Sekunden Nutzung (ueber mehrere Starts gezaehlt). Nie ueber
+   einem offenen Dialog, im Wettkampf oder mitten in einem Lernpfad-Schritt.
+   -------------------------------------------------------------------------- */
+const PRO_INTRO_KEY = 'mfe:proIntro';
+const USE_KEY = 'mfe:useSec';
+const PRO_INTRO_AFTER = 240;
+const USE_TICK = 15;
+
+function proIntroDue() {
+  if (!licence.storeApp() || licence.owned()) return false;
+  try { return localStorage.getItem(PRO_INTRO_KEY) !== '1'; } catch { return false; }
+}
+
+/** Darf jetzt eine Vorstellung erscheinen? where: Bildschirme, auf denen es passt. */
+function proIntroMaybe(where) {
+  if (!proIntroDue()) return false;
+  if (document.querySelector('dialog[open]')) return false;
+  if (race.on || fs.on) return false;
+  if (!where.includes(lastScreen)) return false;
+  openProDialog(true);
+  return true;
+}
+
+function startUseClock() {
+  if (!proIntroDue()) return;
+  const id = setInterval(() => {
+    if (!proIntroDue()) { clearInterval(id); return; }
+    if (document.visibilityState !== 'visible') return;
+    let sec = 0;
+    try { sec = (parseInt(localStorage.getItem(USE_KEY), 10) || 0) + USE_TICK; localStorage.setItem(USE_KEY, String(sec)); } catch { return; }
+    if (sec >= PRO_INTRO_AFTER && proIntroMaybe(['home', 'app', 'learn'])) clearInterval(id);
+  }, USE_TICK * 1000);
 }
 
 /** Beschriftet die Kaufknoepfe mit dem Preis aus dem App Store, sobald er da
@@ -2130,6 +2183,8 @@ function paintBuyButtons() {
     const b = $(id);
     if (b) b.textContent = label;
   }
+  const once = $('#pro-price');
+  if (once) { once.dataset.i18n = p ? 'pro.oncePrice' : 'pro.once'; once.textContent = t(once.dataset.i18n, { p }); }
 }
 
 /** Kauf ueber den App Store. Der Erfolg kommt ueber mfe:licence-changed;
@@ -2202,15 +2257,41 @@ function renderInfo() {
   }
   const full = licence.isFull();
   const store = licence.storeApp();
-  $('#info-edition').textContent = t(!store ? 'info.edition.free' : full ? 'info.edition.full' : 'info.edition.lite');
+  const school = licence.school();
+  $('#info-edition').textContent = t(school ? 'info.edition.school'
+    : !store ? 'info.edition.free' : full ? 'info.edition.full' : 'info.edition.lite');
   $('#info-version').textContent = t('info.version', {
     v: APP_VERSION,
-    e: t(!store ? 'info.ed.open' : full ? 'info.ed.full' : 'info.ed.free'),
+    e: t(school ? 'info.ed.school' : !store ? 'info.ed.open' : full ? 'info.ed.full' : 'info.ed.free'),
     p: window.cordova ? t('info.platform.app') : t('info.platform.web')
   });
   // Kaufen und Wiederherstellen nur dort, wo es einen Kauf gibt.
   $('#info-lite-box').hidden = !store || full;
   paintBuyButtons();
+}
+
+/* --------------------------------------------------------------------------
+   Ausgabe und Plattform. Einmal beim Start, VOR applyLanguage(): Es werden
+   nur data-i18n-Schluessel getauscht und Elemente ausgeblendet, die Texte
+   setzt danach applyLanguage() in der richtigen Sprache.
+   · Schulversion: kein Abschnitt "Kostenlos und Pro", kein Pro-Hinweis.
+   · App (iOS/Android): kein "Link kopieren" - ein Link aus der App fuehrte
+     auf eine Web-Fassung, die es nicht mehr gibt.
+   -------------------------------------------------------------------------- */
+function applyEdition() {
+  if (licence.school()) {
+    document.documentElement.dataset.edition = 'schule';
+    const desc = $('#card-info .fn-desc');
+    if (desc) desc.dataset.i18n = 'home.aboutDescSchool';
+    for (const id of ['#info-compare-title', '#info-compare-text']) {
+      const el = $(id);
+      if (el) el.hidden = true;
+    }
+  }
+  if (!MFE.ui.publicBase()) {
+    const b = $('#btn-share');
+    if (b) b.hidden = true;
+  }
 }
 
 /* ==========================================================================
@@ -2780,6 +2861,12 @@ function bindEvents() {
   $('#pro-dialog').addEventListener('close', (e) => {
     if (e.target.returnValue === 'store') buyFull();
     else if (e.target.returnValue === 'restore') restoreFull();
+    // Zurueck auf den Kontext "Das gehoert zu Pro" - quiz.js oeffnet den
+    // Dialog direkt und setzt die Ueberschrift nicht selbst.
+    for (const [id, key] of [['#pro-title', 'pro.title'], ['#pro-text', 'pro.text']]) {
+      const el = $(id);
+      if (el && el.dataset.i18n !== key) { el.dataset.i18n = key; el.textContent = t(key); }
+    }
   });
   $('#btn-info-store').addEventListener('click', buyFull);
   $('#btn-info-restore').addEventListener('click', restoreFull);
@@ -3079,7 +3166,9 @@ function init() {
     showScreen,
     symbolOf,
     scale: sceneScale,
-    proHint: (kind) => proHint(kind)
+    proHint: (kind) => proHint(kind),
+    // Nach dem ersten bestandenen Schritt, wenn das Ergebnis zu sehen war
+    onPass: () => setTimeout(() => proIntroMaybe(['lesson']), 1800)
   });
 
   MFE.nav.init({
@@ -3092,6 +3181,7 @@ function init() {
   });
 
   bindEvents();
+  applyEdition();
   measureChrome();
   markProFeatures();
   syncViewInputs();
@@ -3124,13 +3214,15 @@ function init() {
     // erste Verlaufseintrag, Zurueck fuehrt also dorthin.
     showScreen('app', session.tab);
   }
+  startUseClock();
   registerServiceWorker();
 }
 
 /* Nur fuer die Selbsttests nach aussen gereicht. Die App selbst ruft diese
    Funktionen intern auf; ohne diesen Zugang liesse sich das Abmelden des
    Service Workers nicht pruefen. */
-MFE.app = { registerServiceWorker, get version() { return APP_VERSION; } };
+MFE.app = { registerServiceWorker, get version() { return APP_VERSION; },
+             proIntroMaybe, PRO_INTRO_KEY, USE_KEY, PRO_INTRO_AFTER };
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();

@@ -1,6 +1,6 @@
 {
   "name": "mathfunctions-explorer",
-  "version": "8.1.0",
+  "version": "8.2.0",
   "description": "Interaktiver Funktionenplotter für den Mathematikunterricht (Web, iOS und Android über Cordova)",
   "private": true,
   "scripts": {
@@ -9,7 +9,7 @@
     "icons": "python3 tools/make_icons.py",
     "serve": "python3 -m http.server 8000",
     "smoke": "node tools/smoke.mjs",
-    "test": "npm run check && npm run billing && npm run qr && npm run codec && npm run diagnose && npm run paths && npm run audit && npm run smoke && npm run smoke:locked",
+    "test": "npm run check && npm run billing && npm run qr && npm run codec && npm run diagnose && npm run paths && npm run audit && npm run smoke && npm run smoke:locked && npm run schule",
     "billing": "node tools/billing-test.mjs",
     "qr": "node tools/qr-selftest.mjs",
     "codec": "node tools/quiz-codec.mjs",
@@ -18,7 +18,10 @@
     "audit": "node tools/audit.mjs",
     "paths": "node tools/paths-test.mjs",
     "smoke:locked": "node tools/smoke.mjs locked",
-    "icons:ios": "python3 tools/make_ios_icons.py"
+    "icons:ios": "python3 tools/make_ios_icons.py",
+    "schule": "node tools/schule-test.mjs",
+    "legal": "node tools/make-legal-pages.mjs",
+    "store:texte": "node tools/store-texte.mjs"
   },
   "devDependencies": {
     "jsdom": "^25.0.0"

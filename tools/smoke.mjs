@@ -19,6 +19,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /* LITE heisst hier: iOS-App, Pro noch nicht gekauft. Der Name ist aus der
    Zeit der zwei Ausgaben geblieben; die Pruefungen dahinter gelten weiter. */
 const LITE = process.argv[2] === 'locked';
+/* SCHULE: Schulversion als iOS-App (nur sinnvoll auf einer Kopie nach
+   tools/make-schule.mjs - tools/schule-test.mjs ruft es so auf). */
+const SCHULE = process.argv[2] === 'schule';
 
 const errors = [];
 const vc = new VirtualConsole();
@@ -141,9 +144,12 @@ if (!window.navigator.clipboard) {
    genau wie auf dem Geraet. */
 const storeCalls = [];
 let storeOwned = false;
-if (LITE) {
+if (LITE || SCHULE) {
   window.cordova = { platformId: 'ios' };
   try { window.localStorage.removeItem('mfe:pro'); } catch {}
+  // Die Vorstellung von Pro erscheint sonst mitten in den Ablaeufen (nach dem
+  // ersten bestandenen Schritt). Eigener Abschnitt weiter unten.
+  try { window.localStorage.setItem('mfe:proIntro', '1'); } catch {}
 }
 
 /* Bestehende Installation aus 7.0 nachstellen: Tabelle daneben an, im
@@ -189,6 +195,52 @@ const expect = (cond, what) => { checks.push([!!cond, what]); if (!cond) errors.
 /* ---- Ablauf ------------------------------------------------------------ */
 await tick();
 expect($('#screen-home').classList.contains('is-active'), 'Startseite ist sichtbar');
+
+/* ---- Schulversion: eigener, kurzer Durchlauf ---------------------------- */
+if (SCHULE) {
+  const L = window.MFE.licence;
+  const T = (k) => window.MFE.i18n.t(k);
+  expect(L.EDITION === 'schule' && L.school(), 'Schulversion: EDITION ist schule');
+  expect(!L.storeApp() && L.isFull(), 'Schulversion: keine Store-App, voller Umfang');
+  expect([...L.LOCKED].every(f => L.has(f)), 'Schulversion: jede sonst gesperrte Funktion ist frei');
+  expect(window.MFE.billing.status() === 'web', `Schulversion: kein Kaufzustand (${window.MFE.billing.status()})`);
+  const buy = await window.MFE.billing.purchase();
+  expect(!buy.ok && buy.reason === 'web', 'Schulversion: Kauf laeuft ins Leere, ohne Plugin-Aufruf');
+  window.document.dispatchEvent(new window.Event('deviceready'));
+  await tick();
+  expect(!$$('.is-locked').length, `Schulversion: nirgends ein PRO-Abzeichen (${$$('.is-locked').length})`);
+  expect($('#card-info .fn-desc').textContent === T('home.aboutDescSchool'), 'Schulversion: Startseite verspricht kein Pro');
+  expect($('#btn-share').hidden, 'Schulversion (App): "Code oder Link kopieren" ausgeblendet');
+  click('#card-info'); await tick();
+  expect($('#screen-info').classList.contains('is-active'), 'Schulversion: Info-Bildschirm offen');
+  expect($('#info-edition').textContent === T('info.edition.school'), 'Schulversion: Ausgabe wird genannt');
+  expect($('#info-version').textContent.includes(T('info.ed.school')), 'Schulversion: Versionszeile nennt die Schulversion');
+  expect($('#info-lite-box').hidden, 'Schulversion: kein Kauf- und Wiederherstellen-Knopf');
+  expect($('#info-compare-title').hidden && $('#info-compare-text').hidden, 'Schulversion: kein Abschnitt "Kostenlos und Pro"');
+  click('#btn-lang-en'); await tick();
+  expect($('#info-edition').textContent === T('info.edition.school') && /School edition/.test($('#info-edition').textContent),
+         'Schulversion: Ausgabe auch auf Englisch');
+  click('#btn-lang-de'); await tick();
+  click('#btn-home'); await tick();
+  click('.fn-card[data-category="trig"]'); await tick();
+  expect($('#screen-app').classList.contains('is-active') && !$('#pro-dialog').open,
+         'Schulversion: trigonometrische Funktionen oeffnen ohne Kaufhinweis');
+  click('#card-learn'); await tick();
+  expect(!$('#pro-dialog').open, 'Schulversion: Lernpfade ohne Kaufhinweis');
+  expect(typeof window.MFEStore === 'undefined', 'Schulversion: kein Kauf-Plugin vorhanden');
+  window.localStorage.removeItem('mfe:proIntro');
+  expect(!window.MFE.app.proIntroMaybe(['home', 'app', 'learn', 'lesson', 'info']) && !$('#pro-dialog').open,
+         'Schulversion: nie eine Vorstellung von Pro');
+
+  const failed = checks.filter(([ok]) => !ok);
+  console.log(`Schulversion : ${checks.length - failed.length}/${checks.length} Pruefungen bestanden`);
+  if (errors.length) {
+    console.error('Fehler:');
+    for (const e of [...new Set(errors)]) console.error('  · ' + e);
+    process.exit(1);
+  }
+  process.exit(0);
+}
 
 // --- Einmaliger Wechsel auf die Voreinstellungen von 7.1 -------------------
 {
@@ -1570,7 +1622,7 @@ async function runPractice(opts) {
 }
 
 if (LITE) {
-  /* Kostprobe ohne Kauf: der lineare Pfad ganz, von allen anderen Schritt 1.
+  /* Kostprobe ohne Kauf: von jedem Pfad Schritt 1 (seit 8.2 auch linear nur Schritt 1).
      Gesperrte Schritte tragen das PRO-Abzeichen und oeffnen den Kauf-Dialog -
      auch dann, wenn sie direkt ueber die Schnittstelle aufgerufen werden. */
   const closePro = async () => { if ($('#pro-dialog').open) { $('#pro-dialog').close('cancel'); await tick(); await tick(); } };
@@ -1583,20 +1635,26 @@ if (LITE) {
     click($(`#lp-classes [data-path="${pid}"]`)); await tick();
     const btns = $$('#lp-steps .lp-step-acts button');
     const locked = btns.map(b => b.classList.contains('is-locked'));
-    const want = btns.map((_, i) => pid !== 'linear' && i > 0);
+    const want = btns.map((_, i) => i > 0);
     expect(locked.join() === want.join(), `${pid}: PRO-Abzeichen genau an den Schritten ohne Kostprobe (${locked.map(Number).join('')})`);
   }
   // Schritt 2 der quadratischen Funktionen: Kauf-Dialog, keine Lektion
   click($('#lp-classes [data-path="quadratic"]')); await tick();
   click($$('#lp-steps .lp-step-acts button')[1]); await tick();
   expect($('#pro-dialog').open && !lessonActive(), 'iOS ohne Kauf: Pro-Schritt oeffnet den Kauf-Dialog');
-  expect($('#toast').textContent.includes('Lernpfad zu linearen Funktionen'), 'und sagt, was kostenlos ist');
+  expect($('#toast').textContent.includes('erste Schritt jedes Lernpfads'), 'und sagt, was kostenlos ist');
+  expect($('#pro-title').textContent === 'Das gehört zu Pro' && $$('#pro-dialog .pro-tile').length === 4,
+         'Kauf-Dialog: Ueberschrift im Kontext und vier Kacheln mit dem, was Pro bringt');
   await closePro();
   LP.openLesson('trig', 3, 'test'); await tick();
   expect(!lessonActive() && $('#pro-dialog').open, 'iOS ohne Kauf: auch der direkte Aufruf eines Pro-Schritts ist gesperrt');
   await closePro();
-  // Schritt 1 jeder Klasse und der ganze lineare Pfad: frei
-  for (const [pid, i] of [['quadratic', 0], ['exponential', 0], ['trig', 0], ['linear', 0], ['linear', 3], ['linear', 5]]) {
+  // Linear Schritt 2 ist seit 8.2 Pro
+  LP.openLesson('linear', 1, 'learn'); await tick();
+  expect(!lessonActive() && $('#pro-dialog').open, 'iOS ohne Kauf: linearer Pfad Schritt 2 ist Pro');
+  await closePro();
+  // Schritt 1 jeder Klasse: frei
+  for (const [pid, i] of [['quadratic', 0], ['exponential', 0], ['trig', 0], ['linear', 0]]) {
     LP.openLesson(pid, i, 'learn'); await tick();
     expect(lessonActive() && lesson().pid === pid && lesson().idx === i && !$('#pro-dialog').open,
            `iOS ohne Kauf: ${pid} Schritt ${i + 1} ist frei`);
@@ -2022,6 +2080,39 @@ if (LITE) {
 /* ---- In-App-Kauf (nur iOS-App) -------------------------------------------
    Nachgebautes Plugin mit derselben Schnittstelle wie
    plugins-src/cordova-plugin-mfe-store/www/mfe-store.js. */
+/* ---- Vorstellung von Pro (8.2): einmal von selbst, nur ohne Kauf ------- */
+if (LITE) {
+  const A = window.MFE.app;
+  // Die Attrappe von close() feuert kein close-Ereignis - im Browser schon.
+  const closeD = async () => { if ($('#pro-dialog').open) { $('#pro-dialog').close('cancel');
+    $('#pro-dialog').dispatchEvent(new window.Event('close')); await tick(); } };
+  await closeD();
+  click('#btn-home'); await tick();
+  window.localStorage.removeItem(A.PRO_INTRO_KEY);
+  expect(!A.proIntroMaybe(['app']), 'Vorstellung: nicht auf einem anderen Bildschirm als erlaubt');
+  $('#param-dialog').showModal();
+  expect(!A.proIntroMaybe(['home']), 'Vorstellung: nie ueber einem offenen Dialog');
+  $('#param-dialog').close();
+  expect(A.proIntroMaybe(['home']) && $('#pro-dialog').open, 'Vorstellung: erscheint auf der Startseite');
+  expect($('#pro-title').textContent === window.MFE.i18n.t('pro.introTitle')
+         && $('#pro-text').textContent === window.MFE.i18n.t('pro.introText'), 'Vorstellung: eigene Ueberschrift und Einleitung');
+  expect(window.localStorage.getItem(A.PRO_INTRO_KEY) === '1', 'Vorstellung: wird als gesehen gemerkt');
+  await closeD();
+  expect($('#pro-title').textContent === window.MFE.i18n.t('pro.title'), 'nach dem Schliessen gilt wieder "Das gehoert zu Pro"');
+  expect(!A.proIntroMaybe(['home']) && !$('#pro-dialog').open, 'Vorstellung: kein zweites Mal von selbst');
+  // Nach dem ersten bestandenen Schritt
+  window.localStorage.removeItem(A.PRO_INTRO_KEY);
+  LP.openLesson('quadratic', 0, 'test'); await tick();
+  await runPractice({ right: true });
+  expect(lesson().result?.passed && !$('#pro-dialog').open, 'bestanden: das Ergebnis steht zuerst allein');
+  await new Promise(r => setTimeout(r, 1900));
+  expect($('#pro-dialog').open && $('#pro-title').textContent === window.MFE.i18n.t('pro.introTitle'),
+         'bestanden: danach erscheint die Vorstellung von Pro');
+  await closeD();
+  window.localStorage.setItem(A.PRO_INTRO_KEY, '1');
+  click('#btn-home'); await tick();
+}
+
 if (LITE) {
   const PID = window.MFE.licence.PRODUCT_ID;
   let watcher = null, buyResult = 'purchased', restoreOwned = false;
@@ -2105,11 +2196,17 @@ if (LITE) {
   window.MFE.billing.refresh(); await tick();
   expect(window.MFE.licence.isFull(), 'App Store nicht erreichbar: Pro bleibt erhalten');
 
-  // Links aus der App zeigen ins Web, nicht auf app://localhost
-  expect(window.MFE.ui.publicBase().startsWith('https://'), 'Links aus der App zeigen auf die Web-Fassung');
+  // Seit 8.2.0 gibt es keine Web-Fassung mehr: In der App kein Link-Ziel,
+  // "Code oder Link kopieren" ist ausgeblendet (Quizze: Code und QR-Code).
+  expect(window.MFE.ui.publicBase() === null, 'in der App gibt es keine Link-Adresse (keine Web-Fassung)');
+  expect($('#btn-share').hidden, 'in der App ist "Code oder Link kopieren" ausgeblendet');
   expect($('#btn-print').hidden, 'Drucken ist in der App verborgen (WKWebView druckt nicht)');
 } else {
   expect(window.MFE.ui.publicBase() === 'https://example.org/', 'im Browser zeigen Links auf die eigene Adresse');
+  expect(!$('#btn-share').hidden, 'im Browser ist "Code oder Link kopieren" sichtbar');
+  window.localStorage.removeItem('mfe:proIntro');
+  expect(!window.MFE.app.proIntroMaybe(['home', 'app', 'learn', 'lesson', 'info']), 'im Browser keine Vorstellung von Pro (nichts zu kaufen)');
+  expect(!window.MFE.licence.school() && !$('#info-compare-title').hidden, 'normale App: Abschnitt "Kostenlos und Pro" sichtbar');
   expect(!$('#btn-print').hidden, 'Drucken ist im Browser sichtbar');
 }
 

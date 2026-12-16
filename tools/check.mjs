@@ -527,9 +527,28 @@ for (const [file, needs] of [['js/graph.js', 'js/functions.js'],
   const bil = await read('js/billing.js');
   const productId = lic.match(/const PRODUCT_ID = '([^']+)'/)?.[1];
   const appId = cx.match(/<widget[^>]*\sid="([^"]+)"/)?.[1];
-  if (!productId) note('js/licence.js: PRODUCT_ID fehlt');
-  else if (appId && !productId.startsWith(appId + '.')) {
-    note(`Produkt-ID "${productId}" beginnt nicht mit der Bundle-ID "${appId}." - so legt App Store Connect sie nicht an`);
+  /* Ausgabe: Im Repo steht immer 'standard'. Die Schulversion entsteht nur
+     im iOS-Workflow bzw. in tools/schule-test.mjs (MFE_EDITION=schule). */
+  const edition = lic.match(/const EDITION = '([^']+)'/)?.[1];
+  const schoolRun = process.env.MFE_EDITION === 'schule';
+  const { STANDARD_ID, SCHUL_ID, PLUGIN_LINE } = await import('./make-schule.mjs');
+  if (!edition) note('js/licence.js: const EDITION fehlt - tools/make-schule.mjs findet nichts zum Umstellen');
+  else if (edition !== (schoolRun ? 'schule' : 'standard')) {
+    note(`js/licence.js: EDITION ist "${edition}", erwartet "${schoolRun ? 'schule' : 'standard'}" - im Repo steht immer die normale App`);
+  }
+  if (schoolRun) {
+    if (appId !== SCHUL_ID) note(`Schulversion: Bundle-ID ist "${appId}", erwartet "${SCHUL_ID}"`);
+  } else {
+    if (appId !== STANDARD_ID) note(`config.xml: Bundle-ID ist "${appId}", erwartet "${STANDARD_ID}" (tools/make-schule.mjs sucht genau diese)`);
+    // Die Suchtexte von make-schule.mjs muessen genau einmal vorkommen,
+    // sonst bricht der Schul-Build erst auf dem teuren macOS-Laeufer ab.
+    const count = (txt, s) => txt.split(s).length - 1;
+    if (count(cx, PLUGIN_LINE) !== 1) note(`config.xml: Plugin-Zeile fuer make-schule.mjs nicht genau einmal vorhanden: ${PLUGIN_LINE}`);
+    if (count(lic, "const EDITION = 'standard';") !== 1) note("js/licence.js: \"const EDITION = 'standard';\" nicht genau einmal vorhanden");
+    if (!productId) note('js/licence.js: PRODUCT_ID fehlt');
+    else if (appId && !productId.startsWith(appId + '.')) {
+      note(`Produkt-ID "${productId}" beginnt nicht mit der Bundle-ID "${appId}." - so legt App Store Connect sie nicht an`);
+    }
   }
   // Plugin vollstaendig und unter dem Namen erreichbar, den billing.js erwartet
   const PL = 'plugins-src/cordova-plugin-mfe-store';
@@ -555,7 +574,10 @@ for (const [file, needs] of [['js/graph.js', 'js/functions.js'],
     if (!/ios-package" value="MFEStore"/.test(px)) note(`${PL}/plugin.xml: ios-package ist nicht MFEStore`);
   }
   if (!bil.includes('window.MFEStore')) note('js/billing.js: greift nicht auf window.MFEStore zu');
-  if (!cx.includes('../plugins-src/cordova-plugin-mfe-store')) note('config.xml: das Kauf-Plugin ist nicht eingebunden');
+  const cxCode = cx.replace(/<!--[\s\S]*?-->/g, '');
+  if (schoolRun) {
+    if (cxCode.includes('cordova-plugin-mfe-store')) note('Schulversion: das Kauf-Plugin steht noch in config.xml - StoreKit landete im Projekt');
+  } else if (!cxCode.includes('../plugins-src/cordova-plugin-mfe-store')) note('config.xml: das Kauf-Plugin ist nicht eingebunden');
   if (!/ITSAppUsesNonExemptEncryption[\s\S]{0,120}<false\/>/.test(cx)) note('config.xml: ITSAppUsesNonExemptEncryption = false fehlt');
   if (!cx.includes('NSPhotoLibraryAddUsageDescription')) note('config.xml: NSPhotoLibraryAddUsageDescription fehlt - "Bild sichern" beendet die App');
   if (!/deployment-target" value="1[5-9]/.test(cx)) note('config.xml: deployment-target unter 15 - StoreKit 2 braucht iOS 15');
@@ -593,6 +615,48 @@ for (const [file, needs] of [['js/graph.js', 'js/functions.js'],
     const src = await read(f);
     if (/location\.origin\s*\+\s*location\.pathname/.test(src) && f !== 'js/ui.js') {
       note(`${f}: baut Links aus location.origin - in der App waere das app://localhost. MFE.ui.publicBase() verwenden`);
+    }
+  }
+}
+
+/* --- 15 · Rechtstexte im Web (seit 8.2.0) --------------------------------
+   Das Repo ist privat, die Rechtstexte liegen als Kopie im oeffentlichen
+   Repo simaehlmann-cloud.github.io (rechtliches/mathfunctions/). Die Kopie
+   entsteht mit tools/make-legal-pages.mjs nach docs/; hier wird geprueft,
+   dass docs/ zum Quelltext passt und keine Spur der alten Web-Fassung bleibt. */
+{
+  const { buildLegal, WEB_DIR } = await import('./make-legal-pages.mjs');
+  let want = null;
+  try { want = buildLegal(ROOT); } catch (e) { note('tools/make-legal-pages.mjs: ' + e.message); }
+  if (want) {
+    for (const [f, text] of Object.entries(want)) {
+      const p = path.join(WEB_DIR, f);
+      if (!(await exists(p))) note(`${p} fehlt - node tools/make-legal-pages.mjs ausfuehren`);
+      else if ((await read(p)) !== text) note(`${p} ist veraltet - node tools/make-legal-pages.mjs ausfuehren und ins Repo simaehlmann-cloud.github.io kopieren`);
+    }
+  }
+  for (const f of ['datenschutz.html', 'impressum.html', 'ueber.html']) {
+    const src = await read(f);
+    if (!src.includes('<div lang="en" id="en">')) note(`${f}: englischer Teil ohne id="en" - die Uebersicht verlinkt #en`);
+  }
+  // Die alte Adresse (GitHub Pages aus DIESEM Repo) ist mit dem privaten Repo tot.
+  for (const f of [...SCRIPTS, 'index.html', 'datenschutz.html', 'impressum.html', 'ueber.html', 'config.xml']) {
+    if ((await read(f)).includes('github.io/MathFunctions-Explorer')) {
+      note(`${f}: verweist auf die alte Web-Fassung github.io/MathFunctions-Explorer - die gibt es nicht mehr`);
+    }
+  }
+  if (await exists('.github/workflows/pages.yml')) note('.github/workflows/pages.yml: GitHub Pages laeuft im privaten Repo nicht');
+}
+
+/* --- 16 · Store-Texte (store/texte.json -> store/TEXTE.md) -------------- */
+if (await exists('store/texte.json')) {
+  const { validate, render } = await import('./store-texte.mjs');
+  let data = null;
+  try { data = JSON.parse(await read('store/texte.json')); } catch (e) { note('store/texte.json: kein gueltiges JSON - ' + e.message); }
+  if (data) {
+    for (const v of validate(data)) note('store/texte.json: ' + v);
+    if (!(await exists('store/TEXTE.md')) || (await read('store/TEXTE.md')) !== render(data)) {
+      note('store/TEXTE.md passt nicht zu store/texte.json - npm run store:texte');
     }
   }
 }

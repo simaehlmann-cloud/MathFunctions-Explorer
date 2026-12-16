@@ -1,6 +1,19 @@
 name: Build MathFunctions Explorer (iOS)
 
 # Uebernommen aus FairSeat (dort erprobt bis zum TestFlight-Upload).
+#
+# Zwei Ausgaben aus demselben Quelltext (Muster: Zirkelwerk):
+#   normal  de.wisdompeak.mathfunctions         kostenlos, Pro per In-App-Kauf
+#   schule  de.wisdompeak.mathfunctions.schule  fester Kaufpreis, alles frei,
+#                                               kein In-App-Kauf, kein StoreKit
+# Die Schulversion gibt es, weil Apple School Manager keine In-App-Kaeufe
+# kann. tools/make-schule.mjs baut js/licence.js und config.xml dafuer auf
+# dem Laeufer um; im Repo steht immer die normale App.
+#
+# Nur manueller Start (Actions -> Build MathFunctions Explorer (iOS) -> Run
+# workflow). Das Repo ist privat: jede macOS-Minute geht vom monatlichen
+# Freikontingent ab (macOS etwa zehnmal so teuer wie Linux). Die Pruefkette
+# je Push uebernimmt tests.yml auf Linux.
 
 # Bewusst ein eigener Workflow statt einer weiteren Matrix-Zeile in
 # android.yml: der iOS-Build braucht einen macOS-Laeufer, andere Werkzeuge
@@ -9,9 +22,20 @@ name: Build MathFunctions Explorer (iOS)
 #
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      edition:
+        description: 'Welche App bauen?'
+        type: choice
+        options: [normal, schule]
+        default: normal
+
+# Zweimal kurz hintereinander gestartet: der aeltere Lauf wird abgebrochen,
+# damit nicht zwei Builds gleichzeitig signieren oder hochladen. Je Ausgabe
+# eine eigene Gruppe: Ein Schul-Build bricht keinen normalen ab.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.edition || 'normal' }}
+  cancel-in-progress: true
 
 jobs:
   # Die Pruefkette laeuft auf Linux. macOS-Laeufer werden je Minute zehnfach
@@ -31,6 +55,8 @@ jobs:
         run: |
           set -e
           npm ci --no-audit --no-fund
+          # npm test enthaelt "npm run schule": die Schulversion wird auf
+          # einer Kopie umgebaut, geprueft und gebaut.
           npm test
 
   build:
@@ -41,7 +67,9 @@ jobs:
     runs-on: xcode-27
 
     env:
-      APP_ID: de.wisdompeak.mathfunctions
+      # Ohne Eingabe (sollte beim manuellen Start nicht vorkommen) die normale App.
+      EDITION: ${{ inputs.edition || 'normal' }}
+      APP_ID: ${{ inputs.edition == 'schule' && 'de.wisdompeak.mathfunctions.schule' || 'de.wisdompeak.mathfunctions' }}
       APP_NAME: MathFunctions Explorer
       CORDOVA_CLI: '13.0.0'
       CORDOVA_IOS: '8.2.0'
@@ -66,6 +94,17 @@ jobs:
           xcodebuild -version
           xcodebuild -version | grep -Eq "^Xcode 27([.]|$)"
           xcrun --sdk iphoneos --show-sdk-version | grep -Eq "^27([.]|$)"
+
+      # Muss vor allem anderen laufen: Alle folgenden Schritte (auch die
+      # Pruefung des erzeugten Projekts) sollen die Schulversion sehen.
+      - name: Schulversion vorbereiten
+        if: env.EDITION == 'schule'
+        run: |
+          set -e
+          node tools/make-schule.mjs
+          # Gegenprobe mit dem normalen Selbsttest, jetzt fuer die Schulversion
+          # (check.mjs braucht nur Node selbst, keine Pakete)
+          MFE_EDITION=schule node tools/check.mjs
 
       - name: Icons und Startbild erzeugen
         run: |
@@ -189,6 +228,28 @@ jobs:
           [ "$KRYPTO" = "false" ]  || { echo "::error::ITSAppUsesNonExemptEncryption fehlt – jeder Upload fragt sonst nach."; FEHLER=1; }
           [ "$FOTOS" != "FEHLT" ]  || { echo "::error::NSPhotoLibraryAddUsageDescription fehlt – 'Bild sichern' beendet die App."; FEHLER=1; }
 
+          # In-App-Kauf: Normale App -> Kauf-Plugin muss im Projekt stecken
+          # (sonst toter Kaufknopf, Ablehnung). Schulversion -> es darf
+          # ueberhaupt kein Kaufcode im Projekt sein.
+          if [ "$EDITION" = "schule" ]; then
+            if grep -q "const EDITION = 'schule';" www/js/licence.js; then
+              echo "Schulversion: alle Funktionen frei, kein Kaufbereich."
+            else
+              echo "::error::Schulversion, aber www/js/licence.js steht nicht auf EDITION = schule."; FEHLER=1
+            fi
+            if [ -n "$(find platforms/ios plugins -name 'MFEStore.swift' -print -quit 2>/dev/null)" ]; then
+              echo "::error::Schulversion, aber das Kauf-Plugin (StoreKit) ist im Projekt."; FEHLER=1
+            else
+              echo "Schulversion: kein Kauf-Plugin im Projekt."
+            fi
+          else
+            if [ -z "$(find platforms/ios -name 'MFEStore.swift' -print -quit 2>/dev/null)" ]; then
+              echo "::error::Kauf-Plugin fehlt im Xcode-Projekt – der Kaufknopf bliebe tot."; FEHLER=1
+            else
+              echo "Kauf-Plugin (StoreKit 2) eingebunden."
+            fi
+          fi
+
           # cordova-ios 8 legt selbst ein PrivacyInfo.xcprivacy an – aber mit
           # leerem NSPrivacyAccessedAPITypes. Unseres nennt den Grund CA92.1
           # fuer UserDefaults. Es muss das mitgelieferte ersetzen, nicht
@@ -227,6 +288,8 @@ jobs:
       #                                als .p12 exportiert
       #   IOS_CERTIFICATE_PASSWORD     Passwort dieses .p12
       #   IOS_PROVISIONING_PROFILE     .mobileprovision (App Store), base64
+      #   IOS_PROVISIONING_PROFILE_SCHULE  dasselbe fuer de.wisdompeak.mathfunctions.schule
+      #                                (nur fuer die Schulversion noetig)
       #   IOS_TEAM_ID                  zehnstellige Team-ID
       #   IOS_SIGNING_IDENTITY          z. B. "Apple Distribution: Simon Mählmann (TEAMID)"
       - name: Signierschlüssel einrichten
@@ -234,9 +297,21 @@ jobs:
         env:
           ZERT_B64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
           ZERT_PW: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          PROFIL_B64: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          PROFIL_NORMAL: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          PROFIL_SCHULE: ${{ secrets.IOS_PROVISIONING_PROFILE_SCHULE }}
         run: |
           set -e
+          # Bewusst in der Shell gewaehlt, nicht per Ausdruck: Fehlt das
+          # Schul-Profil, soll der Lauf klar scheitern - nicht still mit dem
+          # Profil der Hauptapp signieren.
+          if [ "$EDITION" = "schule" ]; then
+            PROFIL_B64="$PROFIL_SCHULE"
+            if [ -n "$ZERT_B64" ] && [ -z "$PROFIL_B64" ]; then
+              echo "::error::Secret IOS_PROVISIONING_PROFILE_SCHULE fehlt."; exit 1
+            fi
+          else
+            PROFIL_B64="$PROFIL_NORMAL"
+          fi
           if [ -z "$ZERT_B64" ] || [ -z "$PROFIL_B64" ]; then
             echo "vorhanden=false" >> "$GITHUB_OUTPUT"
             echo "Kein Zertifikat hinterlegt – signierter Build wird übersprungen."
@@ -313,7 +388,7 @@ jobs:
         if: steps.signieren.outputs.vorhanden == 'true'
         uses: actions/upload-artifact@v6
         with:
-          name: MathFunctions-ios-ipa
+          name: MathFunctions-ios-ipa-${{ env.EDITION }}
           path: build/platforms/ios/build/**/*.ipa
           if-no-files-found: error
 
@@ -327,9 +402,9 @@ jobs:
       # Die .p8 laesst sich genau einmal herunterladen. Geht sie verloren,
       # muss ein neuer Schluessel angelegt werden.
       #
-      # Bewusst nur bei manuellem Start: Ein Upload je Push wuerde die
-      # Build-Nummern verbrennen, und jede hochgeladene Nummer ist dauerhaft
-      # belegt – auch wenn der Build nie eingereicht wird.
+      # Der Workflow startet nur manuell; die Bedingung bleibt als Schutz,
+      # falls spaeter wieder ein Push-Ausloeser dazukommt: Ein Upload je Push
+      # wuerde Build-Nummern verbrennen.
       - name: In App Store Connect hochladen
         if: steps.signieren.outputs.vorhanden == 'true' && github.event_name == 'workflow_dispatch'
         working-directory: build

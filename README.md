@@ -18,6 +18,23 @@ funktioniert auch (`file://`), nur ohne Service Worker.
 
 ---
 
+## 8.2.0 – App Store: Schulversion, privates Repo
+
+- **Schulversion** als eigene App `de.wisdompeak.mathfunctions.schule` (Muster Zirkelwerk):
+  fester Kaufpreis, alles frei, kein In-App-Kauf, kein StoreKit. Grund: Apple School Manager
+  kann keine In-App-Käufe. `js/licence.js` hat dafür `EDITION` ('standard' im Repo);
+  `tools/make-schule.mjs` stellt im iOS-Workflow (Eingabe *edition* = `schule`) um.
+  `npm run schule` baut eine Kopie um und prüft sie (Selbsttest, Klickdurchlauf, Build).
+- **Repo wird privat.** Rechtstexte liegen deshalb im öffentlichen Repo
+  `simaehlmann-cloud.github.io` unter `rechtliches/mathfunctions/`
+  (`npm run legal` → `docs/rechtliches/mathfunctions/`, `check.mjs` prüft den Gleichstand).
+  `pages.yml` ist entfallen; die Web-Fassung der App gibt es nicht mehr.
+- In der App entfällt „Code oder Link kopieren“ (ein Link führte auf die Web-Fassung).
+  Quizze gehen wie bisher per Code oder QR-Code weiter.
+- iOS-Workflow nur noch von Hand (private Repos: macOS-Minuten zählen zehnfach).
+- **Store:** Texte DE/EN für beide Apps in `store/` (`npm run store:texte`), Screenshots
+  und Vorschauvideos mit `tools/store-medien/`. Ablauf in [store/README.md](store/README.md).
+
 ## 8.1.0 – Lernpfade als Schwerpunkt
 
 Lernpfade stehen ganz oben auf der Startseite (Weiterlernen-Karte, Fortschritt je
@@ -619,7 +636,13 @@ tools/diagnose-test.mjs  Fallenkatalog und Fehleranalyse
 tools/make_icons.py      Store-Icon icons/icon-1024.png (--web: auch Web-Icons)
 tools/make_ios_icons.py  iOS-Icons und Startbild, läuft im Workflow
 tools/make_android_icons.py  Launcher-Icons nach res/android/
-.github/workflows/       ios.yml (IPA, Upload), android.yml (APK/AAB), pages.yml (Web)
+.github/workflows/       ios.yml (IPA, Upload; Edition normal/schule), android.yml (APK/AAB), tests.yml
+tools/make-schule.mjs    baut eine Arbeitskopie zur Schulversion um (nur im Workflow)
+tools/schule-test.mjs    prüft die Schulversion auf einer Kopie (npm run schule)
+tools/make-legal-pages.mjs  Rechtstexte fürs Web → docs/rechtliches/mathfunctions/
+tools/store-texte.mjs    prüft store/texte.json, schreibt store/TEXTE.md
+tools/store-medien/      Screenshots und Vorschauvideos (Playwright, ffmpeg)
+store/                   Store-Texte und Anleitung App Store Connect
 ```
 
 Bewusst **ohne ES-Module**: Alle Dateien hängen sich an ein gemeinsames
@@ -694,7 +717,8 @@ FairSeat. Ein Mac ist nicht nötig.
 2. Profiles: neues **App Store**-Provisioning-Profil für diese App-ID
 3. App Store Connect: neue App, Bundle-ID wie oben, SKU frei wählbar
 4. App → *App-Datenschutz*: **„Keine Daten erfasst“**;
-   Datenschutz-URL: `https://simaehlmann-cloud.github.io/MathFunctions-Explorer/datenschutz.html`
+   Datenschutz-URL: `https://simaehlmann-cloud.github.io/rechtliches/mathfunctions/datenschutz.html`
+   (seit 8.2.0; die alte Adresse unter `/MathFunctions-Explorer/` endet mit dem privaten Repo)
 5. Kategorie *Bildung*. **Nicht** die Kids-Kategorie (strengere Regeln).
 
 Aus FairSeat/FairMix weiterverwendbar (gleiches Konto): Distribution-Zertifikat,
@@ -706,12 +730,13 @@ Profil. Secrets gelten **je Repo** — also hier noch einmal anlegen:
 | `IOS_CERTIFICATE_P12_BASE64` | Distribution-Zertifikat als .p12, base64 (wie FairSeat) |
 | `IOS_CERTIFICATE_PASSWORD` | Passwort der .p12 (wie FairSeat) |
 | `IOS_PROVISIONING_PROFILE` | das **neue** .mobileprovision, base64 |
+| `IOS_PROVISIONING_PROFILE_SCHULE` | Profil für `de.wisdompeak.mathfunctions.schule`, base64 (nur Schulversion) |
 | `IOS_TEAM_ID` | zehnstellige Team-ID (wie FairSeat) |
 | `IOS_SIGNING_IDENTITY` | z. B. `Apple Distribution: Simon Mählmann (TEAMID)` |
 | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | App-Store-Connect-API (wie FairSeat) |
 
-Upload: *Actions → Build MathFunctions Explorer (iOS) → Run workflow*. Nur der
-manuelle Start lädt hoch, damit nicht jeder Push eine Build-Nummer verbraucht.
+Upload: *Actions → Build MathFunctions Explorer (iOS) → Run workflow*, Edition `normal`
+oder `schule` wählen. Der Workflow startet nur von Hand (privates Repo, macOS-Minuten).
 Die Verarbeitung dauert 5–30 Minuten; danach steht der Build in TestFlight.
 Interne Tester sofort, externe nach einer Beta-Prüfung.
 
@@ -720,7 +745,7 @@ Interne Tester sofort, externe nach einer Beta-Prüfung.
 - Voraussetzung: Vertrag **Kostenpflichtige Apps** aktiv (Steuer- und Bankdaten).
   Gilt auch für eine kostenlose App mit Kauf. Kann dauern.
 - App → **Monetarisierung → In-App-Käufe → +** → Typ **Nicht verbrauchbar**,
-  Produkt-ID **`de.wisdompeak.mathfunctions.pro`** (exakt so), Preis,
+  Produkt-ID **`de.wisdompeak.mathfunctions.pro`** (exakt so), Preis **3,99 €**,
   Anzeigename/Beschreibung DE und EN, Screenshot des Kauf-Dialogs für die Prüfung.
 - Den ersten Kauf **zusammen mit einer App-Version** einreichen.
 - In TestFlight wird nichts abgebucht. Ohne angelegtes Produkt meldet die App
@@ -729,9 +754,9 @@ Interne Tester sofort, externe nach einer Beta-Prüfung.
 
 ### Screenshots
 
-Die App ist universell (iPhone und iPad). Für die Prüfung verlangt Apple
-iPhone-6,9-Zoll- (1290×2796) und iPad-13-Zoll-Bilder (2048×2732). Für TestFlight
-sind sie nicht nötig.
+Die App ist universell (iPhone und iPad). Apple verlangt iPhone 6,3" (1206×2622) und
+iPad 13" (2064×2752). Fertige Sätze für beide Apps und beide Sprachen samt Vorschauvideos
+erzeugt `tools/store-medien/`, siehe [store/README.md](store/README.md).
 
 ---
 

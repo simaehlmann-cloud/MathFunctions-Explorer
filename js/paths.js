@@ -51,7 +51,9 @@ let host = {
   showScreen: () => {},
   symbolOf: (id) => id,
   scale: () => 1,
-  proHint: () => {}
+  proHint: () => {},
+  /** Ein Schritt wurde bestanden (app.js: Vorstellung von Pro). */
+  onPass: () => {}
 };
 
 /* ==========================================================================
@@ -409,10 +411,11 @@ function buildTasks(step) {
 /* ==========================================================================
    6 · OBERFLAECHE: UEBERSICHT
    ========================================================================== */
-/* Kostprobe ohne Pro: ein ganzer Pfad und Schritt 1 jedes anderen. Wer nie
-   einen Lernpfad erlebt hat, kauft ihn nicht - und die App-Pruefung sieht in
-   der kostenlosen Fassung mehr als gesperrte Karten. Aendern: nur hier. */
-const FREE_PATHS = new Set(['linear']);
+/* Kostprobe ohne Pro: Schritt 1 jedes Lernpfads. Wer nie einen Lernpfad
+   erlebt hat, kauft ihn nicht - und die App-Pruefung sieht in der kostenlosen
+   Fassung mehr als gesperrte Karten. Bis 8.1 war der lineare Pfad ganz frei;
+   seit 8.2 nicht mehr (Kaufanreiz). Ganze Pfade freigeben: hier eintragen. */
+const FREE_PATHS = new Set();
 const FREE_FIRST_STEP = true;
 
 /** Darf dieser Schritt ohne Kauf geoeffnet werden? */
@@ -1313,6 +1316,7 @@ function finishPractice() {
   L.fb = null;
   clearLesson();
   renderLesson();
+  if (passed) { try { host.onPass(L.pid, L.idx); } catch { /* nie den Abschluss gefaehrden */ } }
 }
 
 /* ---------- Ergebnis ---------- */

@@ -31,3 +31,7 @@ res/ios/icon-*.png
 res/ios/Default*.png
 # Cordova-Arbeitsordner der Workflows
 /build/
+
+# Store-Medien (Screenshots, Vorschauvideos) - gross, jederzeit neu erzeugbar
+# mit tools/store-medien/ (siehe store/README.md)
+/store/medien/

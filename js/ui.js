@@ -248,16 +248,18 @@ function syncSliderGroup(ctx) {
 /* --------------------------------------------------------------------------
    App und Web
    In der iOS-/Android-App laeuft die Seite unter app://localhost bzw.
-   https://localhost. Ein Link oder QR-Code mit dieser Adresse fuehrt auf
-   jedem anderen Geraet ins Leere - Schuelerinnen scannen den Quiz-Code mit
-   der Kamera und landen im Browser. Deshalb zeigen Links aus der App auf die
-   oeffentliche Web-Fassung (GitHub Pages, pages.yml).
+   https://localhost. Ein Link mit dieser Adresse fuehrt auf jedem anderen
+   Geraet ins Leere. Frueher zeigten Links aus der App deshalb auf die
+   Web-Fassung bei GitHub Pages. Seit 8.2.0 ist das Repo privat, eine
+   Web-Fassung gibt es nicht mehr: In der App liefert publicBase() null.
+   Quizze gehen dort als Code/QR-Code weiter (quiz.js linkFor), "Link
+   kopieren" ist ausgeblendet (app.js applyEdition).
    -------------------------------------------------------------------------- */
-const WEB_URL = 'https://simaehlmann-cloud.github.io/MathFunctions-Explorer/';
 
-/** Basisadresse fuer Links, die das Geraet verlassen (ohne Hash). */
+/** Basisadresse fuer Links, die das Geraet verlassen (ohne Hash).
+ *  null in der App: dort gibt es kein Ziel fuer einen Link. */
 function publicBase() {
-  if (window.cordova) return WEB_URL;
+  if (window.cordova) return null;
   return location.origin + location.pathname;
 }
 
@@ -337,5 +339,5 @@ function setMath(el, text) {
 
 return { $, $$, debounce, toast, cssId, renderSliderGroup, syncSliderGroup, exactPi,
          setValue, widenBounds, commitTyped, setSnap, setMath,
-         publicBase, saveFile, canPrint, WEB_URL };
+         publicBase, saveFile, canPrint };
 })();
