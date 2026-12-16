@@ -2,13 +2,15 @@
 // gewuenschten Zustand (Viewport-Aufnahme danach).
 export const wait = (page, ms = 250) => page.waitForTimeout(ms);
 
-export async function seedProgress(page) {
-  await page.evaluate(() => {
+/** free: normale App ohne Kauf - dann nur die kostenlosen ersten Schritte. */
+export async function seedProgress(page, free = false) {
+  await page.evaluate((free) => {
     const P = MFE.paths.paths, st = {};
     const done = (pid, n) => { st[pid] = {}; P[pid].steps.slice(0, n).forEach(s => st[pid][s.id] = { s: 'done', best: 5, n: 5 }); };
-    done('linear', 4); done('quadratic', 3); done('exponential', 1);
+    if (free) { done('linear', 1); done('quadratic', 1); }
+    else { done('linear', 4); done('quadratic', 3); done('exponential', 1); }
     MFE.paths.core.saveStore(st);
-  });
+  }, free);
 }
 
 export async function setSlider(page, scope, id, value, commit = true) {

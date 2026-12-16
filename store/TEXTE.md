@@ -37,7 +37,7 @@ Lernpfade zu linearen, quadratischen, Exponential- und trigonometrischen Funktio
 Mathe,Funktionen,Parabel,Graph,Ableitung,Sinus,lineare,quadratisch,Tangente,Wertetabelle,Schule
 ```
 
-**Beschreibung** (2757 Zeichen)
+**Beschreibung** (2728 Zeichen)
 
 ```
 Am Regler ziehen und zusehen, wie sich die Kurve verändert: MathFunctions Explorer macht sichtbar, was die Parameter einer Funktionsgleichung mit ihrem Graphen machen. Für den Mathematikunterricht von Klasse 7 bis 13, für Hausaufgaben und für die Vorbereitung auf Klassenarbeiten und Abitur.
@@ -74,7 +74,7 @@ DATENSCHUTZ
 Die App läuft vollständig auf dem Gerät. Keine Anmeldung, keine Werbung, kein Tracking, keine Server. Nach der Installation funktioniert alles offline – auch im Klassenraum ohne WLAN.
 
 KOSTENLOS UND PRO
-Kostenlos sind lineare und exponentielle Funktionen mit den fertigen Quizzen, der vollständige Lernpfad zu linearen Funktionen und der erste Schritt jedes anderen Lernpfads. Ein einmaliger In-App-Kauf (kein Abo) schaltet alles andere frei: alle Funktionsklassen und Lernpfade, Ableitung und Sekante, zweite Kurve, eigene Quizze, Arbeitsblätter, Bildexport und mehr. Mit „Käufe wiederherstellen“ nutzt du Pro auf allen Geräten mit derselben Apple-ID.
+Kostenlos sind lineare und exponentielle Funktionen mit den fertigen Quizzen, Wettkampf und Fehlersuche sowie der erste Schritt jedes Lernpfads. Ein einmaliger In-App-Kauf (kein Abo) schaltet alles andere frei: alle Funktionsklassen und Lernpfade, Ableitung und Sekante, zweite Kurve, eigene Quizze, Arbeitsblätter, Bildexport und mehr. Mit „Käufe wiederherstellen“ nutzt du Pro auf allen Geräten mit derselben Apple-ID.
 
 Für Schulen gibt es zusätzlich „MathFunctions Explorer Schule“: alle Funktionen zum festen Preis, ohne In-App-Kauf, ideal für Apple School Manager.
 
@@ -125,7 +125,7 @@ Learning paths for linear, quadratic, exponential and trigonometric functions �
 maths,math,functions,graph,parabola,derivative,sine,linear,quadratic,tangent,algebra,calculus
 ```
 
-**Beschreibung** (2541 Zeichen)
+**Beschreibung** (2531 Zeichen)
 
 ```
 Drag a slider and watch the curve change: MathFunctions Explorer shows what the parameters of an equation do to its graph. For maths lessons from about year 7 (grade 7) to the end of secondary school, for homework and for exam revision.
@@ -162,7 +162,7 @@ PRIVACY
 Everything runs on the device. No sign-in, no ads, no tracking, no servers. After installation everything works offline – even in a classroom without Wi-Fi.
 
 FREE AND PRO
-Linear and exponential functions with the built-in quizzes, the full learning path on linear functions and the first step of every other path are free. A one-off in-app purchase (no subscription) unlocks everything else: all classes of functions and learning paths, derivative and secant, the second curve, your own quizzes, worksheets, image export and more. Use “Restore purchases” to unlock Pro on every device with the same Apple ID.
+Linear and exponential functions with the built-in quizzes, race mode and spot-the-error, and the first step of every learning path are free. A one-off in-app purchase (no subscription) unlocks everything else: all classes of functions and learning paths, derivative and secant, the second curve, your own quizzes, worksheets, image export and more. Use “Restore purchases” to unlock Pro on every device with the same Apple ID.
 
 For schools there is also “MathFunctions Explorer School”: every feature for a fixed price, no in-app purchase, ideal for Apple School Manager.
 

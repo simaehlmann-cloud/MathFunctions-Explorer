@@ -825,8 +825,21 @@
 <!-- ====================== PRO-HINWEIS ====================== -->
 <dialog id="pro-dialog" class="dialog">
   <form method="dialog" class="dialog-inner">
-    <h3 data-i18n="pro.title">Das gehört zu Pro</h3>
-    <p data-i18n="pro.text">Diese Funktion ist in der kostenlosen Version nicht enthalten. Ein einmaliger Kauf schaltet alles frei – ohne Abo, ohne Werbung.</p>
+    <h3 id="pro-title" data-i18n="pro.title">Das gehört zu Pro</h3>
+    <p id="pro-text" data-i18n="pro.text">Diese Funktion ist in der kostenlosen Version nicht enthalten. Ein einmaliger Kauf schaltet alles frei – ohne Abo, ohne Werbung.</p>
+    <!-- Vorstellung von Pro: was der Kauf bringt. Dieselbe Ansicht beim Tipp
+         auf ein PRO-Abzeichen und einmal von selbst (app.js proIntroMaybe). -->
+    <ul class="pro-tiles">
+      <li class="pro-tile" data-cat="quadratic"><span class="pro-tile-mark" aria-hidden="true">✓</span>
+        <span><strong data-i18n="pro.t1">Alle Lernpfade</strong><span data-i18n="pro.t1d">24 Schritte zu vier Funktionsklassen</span></span></li>
+      <li class="pro-tile" data-cat="trig"><span class="pro-tile-mark" aria-hidden="true">f</span>
+        <span><strong data-i18n="pro.t2">Alle Funktionsklassen</strong><span data-i18n="pro.t2d">Quadratisch bis gebrochenrational</span></span></li>
+      <li class="pro-tile" data-cat="more"><span class="pro-tile-mark" aria-hidden="true">′</span>
+        <span><strong data-i18n="pro.t3">Ableitung und Tangente</strong><span data-i18n="pro.t3d">Sekante, zweite Kurve, Graph anfassen</span></span></li>
+      <li class="pro-tile" data-cat="exponential"><span class="pro-tile-mark" aria-hidden="true">✎</span>
+        <span><strong data-i18n="pro.t4">Für Lehrkräfte</strong><span data-i18n="pro.t4d">Eigene Quizze, Arbeitsblätter als PDF</span></span></li>
+    </ul>
+    <p id="pro-price" class="pro-price" data-i18n="pro.once">Einmal kaufen – kein Abo, auf allen Geräten mit deiner Apple-ID.</p>
     <menu class="dialog-actions">
       <button value="cancel" class="btn-ghost" type="submit" data-i18n="btn.later">Später</button>
       <button value="restore" class="btn-ghost" type="submit" data-i18n="btn.restore">Käufe wiederherstellen</button>

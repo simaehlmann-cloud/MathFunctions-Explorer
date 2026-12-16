@@ -89,7 +89,7 @@ async function tap(film, sel) {
 async function prep(b, { edition, lang, dev, pro, scene }) {
   const D = DEV[dev];
   const { page, ctx } = await open(b, { w: D.w, h: D.h, dpr: D.dpr, lang, pro, base: EDITIONS[edition] });
-  await S.seedProgress(page);
+  await S.seedProgress(page, !pro);
   if (scene) await scene(page);
   await statusBar(page, dev, lang);
   return { page, ctx };

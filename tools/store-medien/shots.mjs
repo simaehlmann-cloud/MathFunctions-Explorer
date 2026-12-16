@@ -41,7 +41,7 @@ export async function shootRaw(browser, { edition, lang, dev, scene }) {
   const D = DEVICES[dev];
   const pro = edition === 'standard' ? scene !== 'home' : true;
   const { page, ctx } = await open(browser, { w: D.w, h: D.h, dpr: D.dpr, lang, pro, base: EDITIONS[edition] });
-  await S.seedProgress(page);
+  await S.seedProgress(page, !pro);
   await S[scene](page, dev === 'ipad');
   await statusBar(page, dev, lang);
   const buf = await page.screenshot({ type: 'png' });
