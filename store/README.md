@@ -53,7 +53,7 @@ Texte: [TEXTE.md](TEXTE.md) (Quelle `texte.json`, `npm run store:texte`).
   und das prüft der Workflow).
 - Preis unter *Preise und Verfügbarkeit*: **7,99 €**. Für Apple School Manager den Haken **„Für
   Bildungseinrichtungen zum reduzierten Preis verfügbar“** setzen: Schulen zahlen ab 20
-  Lizenzen 50 % des Listenpreises (also 3,99 € je Lizenz). **Das geht nur, bevor die App zum ersten Mal genehmigt
+  Lizenzen 50 % des Listenpreises (rund 4 € je Lizenz). **Das geht nur, bevor die App zum ersten Mal genehmigt
   ist** – also vor dem ersten Einreichen erledigen.
 - Die App ist automatisch auch in Apple School Manager erhältlich (Verteilung „Öffentlich“).
 - Eigenes App-Store-Profil → Secret `IOS_PROVISIONING_PROFILE_SCHULE` anlegen.
