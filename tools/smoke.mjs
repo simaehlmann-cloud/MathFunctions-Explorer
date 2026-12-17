@@ -228,6 +228,9 @@ if (SCHULE) {
   click('#card-learn'); await tick();
   expect(!$('#pro-dialog').open, 'Schulversion: Lernpfade ohne Kaufhinweis');
   expect(typeof window.MFEStore === 'undefined', 'Schulversion: kein Kauf-Plugin vorhanden');
+  window.confirm = () => true;
+  for (let i = 0; i < 5; i++) window.MFE.app.previewTap();
+  expect(!window.MFE.licence.inPreview() && window.MFE.licence.isFull(), 'Schulversion: keine Vorschau der Gratisversion');
   window.localStorage.removeItem('mfe:proIntro');
   expect(!window.MFE.app.proIntroMaybe(['home', 'app', 'learn', 'lesson', 'info']) && !$('#pro-dialog').open,
          'Schulversion: nie eine Vorstellung von Pro');
@@ -2088,6 +2091,9 @@ if (LITE) {
     $('#pro-dialog').dispatchEvent(new window.Event('close')); await tick(); } };
   await closeD();
   click('#btn-home'); await tick();
+  window.confirm = () => true;
+  for (let i = 0; i < 5; i++) A.previewTap();
+  expect(!window.MFE.licence.inPreview(), 'ohne Kauf gibt es keine Vorschau der Gratisversion');
   window.localStorage.removeItem(A.PRO_INTRO_KEY);
   expect(!A.proIntroMaybe(['app']), 'Vorstellung: nicht auf einem anderen Bildschirm als erlaubt');
   $('#param-dialog').showModal();
@@ -2195,6 +2201,49 @@ if (LITE) {
   window.MFEStore.status = (id, ok, fail) => fail({ error: 'offline' });
   window.MFE.billing.refresh(); await tick();
   expect(window.MFE.licence.isFull(), 'App Store nicht erreichbar: Pro bleibt erhalten');
+
+  /* Vorschau der Gratisversion fuer Kaeufer (5x auf die Versionszeile) */
+  {
+    const Lc = window.MFE.licence;
+    const prevConfirm = window.confirm;
+    window.MFEStore.status = (id, ok) => ok({ owned: true });
+    click('#btn-home'); await tick(); click('#card-info'); await tick();
+    let asked = 0;
+    window.confirm = () => { asked++; return true; };
+    for (let i = 0; i < 4; i++) click('#info-version');
+    await tick();
+    expect(!Lc.inPreview() && asked === 0, 'Vorschau: viermal tippen reicht nicht');
+    click('#info-version'); await tick();
+    expect(asked === 1 && Lc.inPreview(), 'Vorschau: fuenfmal tippen -> Rueckfrage -> Vorschau');
+    expect(!Lc.isFull() && !Lc.owned() && Lc.purchased(), 'Vorschau: verhaelt sich wie ohne Kauf, Kauf bleibt bekannt');
+    expect(window.localStorage.getItem('mfe:pro') === '1', 'Vorschau: der gespeicherte Kauf bleibt unangetastet');
+    expect(!$('#preview-banner').hidden, 'Vorschau: oranger Knopf zum Beenden sichtbar');
+    expect(!$('#info-lite-box').hidden && window.MFE.billing.status() === 'ready', 'Vorschau: Kaufen/Wiederherstellen wie in der Gratisversion');
+    click('#btn-home'); await tick();
+    expect($$('.fn-card.is-locked').length > 0, 'Vorschau: PRO-Abzeichen wieder da');
+    click('.fn-card[data-category="trig"]'); await tick();
+    expect($('#pro-dialog').open, 'Vorschau: gesperrte Klasse oeffnet den Kaufdialog');
+    $('#pro-dialog').close('cancel'); await tick();
+    window.MFE.billing.refresh(); await tick();
+    expect(Lc.inPreview(), 'Vorschau: stiller Abgleich mit StoreKit beendet sie nicht');
+    click('#preview-banner'); await tick();
+    expect(!Lc.inPreview() && Lc.isFull() && $('#preview-banner').hidden && !$$('.fn-card.is-locked').length,
+           'Vorschau: oranger Knopf beendet sie, alles wieder offen');
+    // Wiederherstellen beendet sie ebenfalls
+    click('#card-info'); await tick();
+    for (let i = 0; i < 5; i++) click('#info-version');
+    await tick();
+    expect(Lc.inPreview(), 'Vorschau: zweites Mal gestartet');
+    click('#btn-info-restore'); await tick(); await tick();
+    expect(!Lc.inPreview() && Lc.isFull(), 'Vorschau: Wiederherstellen beendet sie');
+    // Abgelehnte Rueckfrage
+    window.confirm = () => false;
+    for (let i = 0; i < 5; i++) click('#info-version');
+    await tick();
+    expect(!Lc.inPreview() && Lc.isFull(), 'Vorschau: abgelehnte Rueckfrage aendert nichts');
+    window.confirm = prevConfirm;
+    click('#btn-home'); await tick();
+  }
 
   // Seit 8.2.0 gibt es keine Web-Fassung mehr: In der App kein Link-Ziel,
   // "Code oder Link kopieren" ist ausgeblendet (Quizze: Code und QR-Code).

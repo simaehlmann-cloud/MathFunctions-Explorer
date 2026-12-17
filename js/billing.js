@@ -46,6 +46,13 @@ function apply(owned) {
   if (L().setOwned(owned === true)) announce(owned === true);
 }
 
+/** Vorschau der Gratisversion beenden - nur nach Kauf/Wiederherstellen durch
+ *  den Nutzer, nicht beim stillen Abgleich (refresh), sonst endete sie bei
+ *  jedem Wechsel zurueck in die App. */
+function endPreview() {
+  if (L().endPreview()) announce(true);
+}
+
 /** Zustand fuer die Oberflaeche. */
 function status() {
   if (!L().storeApp()) return 'web';
@@ -87,7 +94,7 @@ function purchase() {
     plugin().buy(L().PRODUCT_ID, r => {
 
       const res = r && r.result;
-      if (res === 'purchased') { apply(true); resolve({ ok: true, reason: 'purchased' }); }
+      if (res === 'purchased') { endPreview(); apply(true); resolve({ ok: true, reason: 'purchased' }); }
       else if (res === 'pending') resolve({ ok: false, reason: 'pending' });
       else resolve({ ok: false, reason: res === 'cancelled' ? 'cancelled' : 'error' });
       finishOperation();
@@ -111,7 +118,7 @@ function restore() {
       // Nur auf "gekauft" umschalten. Ein abgebrochener Abgleich ohne Treffer
       // nimmt einen bekannten Kauf nicht weg; das erledigt refresh() ueber
       // die aktuellen Berechtigungen.
-      if (owned) apply(true);
+      if (owned) { endPreview(); apply(true); }
       const reason = owned ? 'restored' : r && r.cancelled ? 'cancelled' : r && r.error ? 'error' : 'none';
       resolve({ owned, reason });
       finishOperation();

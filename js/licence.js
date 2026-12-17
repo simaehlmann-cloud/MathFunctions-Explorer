@@ -82,24 +82,49 @@ MFE.licence = (() => {
   let owned = false;
   try { owned = localStorage.getItem(OWNED_KEY) === '1'; } catch { /* privater Modus */ }
 
+  /* Vorschau der Gratisversion fuer Kaeufer (wie Zirkelwerk 1.0.9): Ein Kauf
+     in TestFlight/Sandbox laesst sich nicht zuruecknehmen - ohne Vorschau
+     koennte man Kaufdialog und Sperren nie wieder sehen (Pruefvideo fuer
+     Apple!). Nur im Speicher: der Kauf bleibt gespeichert, ein Neustart
+     beendet die Vorschau. Kaufen oder Wiederherstellen beendet sie auch. */
+  let preview = false;
+
   /** Setzt den Kaufstand. Rueckgabe: hat er sich geaendert? */
   function setOwned(v) {
     v = v === true;
+    if (!v) preview = false;           // erstattet: keine Vorschau mehr noetig
     if (owned === v) return false;
     owned = v;
     try { localStorage.setItem(OWNED_KEY, v ? '1' : '0'); } catch {}
     return true;
   }
 
-  const isFull = () => !storeApp() || owned;
+  /** Vorschau starten: nur in der Store-App und nur mit Kauf. */
+  function startPreview() {
+    if (!storeApp() || !owned || preview) return false;
+    preview = true;
+    return true;
+  }
+  function endPreview() {
+    if (!preview) return false;
+    preview = false;
+    return true;
+  }
+
+  const isFull = () => !storeApp() || (owned && !preview);
 
   return {
     /** Einzige Stelle, an der die Oberflaeche nach Berechtigungen fragt. */
     has: (feature) => isFull() || !LOCKED.has(feature),
     /** Voller Umfang - gekauft oder ohne Kauf (Browser, Android). */
     isFull,
-    /** Tatsaechlich gekauft (nur in der iOS-App sinnvoll). */
-    owned: () => owned,
+    /** Gekauft und nicht in der Vorschau (nur in der iOS-App sinnvoll). */
+    owned: () => owned && !preview,
+    /** Tatsaechlich gekauft, auch waehrend der Vorschau. */
+    purchased: () => owned,
+    inPreview: () => preview,
+    startPreview,
+    endPreview,
     storeApp,
     school,
     EDITION,

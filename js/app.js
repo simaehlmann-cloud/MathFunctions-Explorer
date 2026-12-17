@@ -2138,6 +2138,28 @@ function openProDialog(intro) {
 }
 
 /* --------------------------------------------------------------------------
+   Vorschau der Gratisversion (nur Kaeufer in der iOS-App). Ein Kauf in
+   TestFlight laesst sich nicht zuruecksetzen; so sieht man Sperren und
+   Kaufdialog wieder - etwa fuer das Pruefvideo, das Apple verlangt.
+   -------------------------------------------------------------------------- */
+let previewTaps = [];
+const PREVIEW_TAPS = 5;
+const PREVIEW_WINDOW = 3000;
+
+function previewTap() {
+  if (!licence.storeApp() || !licence.purchased() || licence.inPreview()) { previewTaps = []; return; }
+  const now = Date.now();
+  previewTaps = previewTaps.filter(x => now - x < PREVIEW_WINDOW);
+  previewTaps.push(now);
+  if (previewTaps.length < PREVIEW_TAPS) return;
+  previewTaps = [];
+  if (!confirm(t('preview.confirm'))) return;
+  if (!licence.startPreview()) return;
+  window.dispatchEvent(new CustomEvent('mfe:licence-changed', { detail: { owned: false, preview: 'start' } }));
+  toast(t('preview.started'));
+}
+
+/* --------------------------------------------------------------------------
    Vorstellung von Pro (nur iOS-App ohne Kauf, nie in der Schulversion).
    Einmal von selbst: nach dem ersten bestandenen Lernpfad-Schritt oder nach
    PRO_INTRO_AFTER Sekunden Nutzung (ueber mehrere Starts gezaehlt). Nie ueber
@@ -3005,7 +3027,14 @@ function bindEvents() {
   // entprellte Schritte) - wer sofort wegwischt, verlor die letzte Eingabe.
   addEventListener('pagehide', flushSession);
 
+  // Vorschau der Gratisversion: fuenfmal auf die Versionszeile (Info) in 3 s
+  $('#info-version').addEventListener('click', previewTap);
+  $('#preview-banner').addEventListener('click', () => {
+    if (licence.endPreview()) window.dispatchEvent(new CustomEvent('mfe:licence-changed', { detail: { owned: true, preview: 'end' } }));
+  });
+
   addEventListener('mfe:licence-changed', (e) => {
+    $('#preview-banner').hidden = !licence.inPreview();
     markProFeatures();
     updateExplorer();
     renderInfo();
@@ -3013,7 +3042,7 @@ function bindEvents() {
     renderHomePaths();
     if (e.detail?.owned) {
       $('#pro-dialog').open && $('#pro-dialog').close('cancel');
-      toast(t('msg.proUnlocked'));
+      toast(t(e.detail.preview === 'end' ? 'preview.ended' : 'msg.proUnlocked'));
     }
   });
 }
@@ -3222,7 +3251,7 @@ function init() {
    Funktionen intern auf; ohne diesen Zugang liesse sich das Abmelden des
    Service Workers nicht pruefen. */
 MFE.app = { registerServiceWorker, get version() { return APP_VERSION; },
-             proIntroMaybe, PRO_INTRO_KEY, USE_KEY, PRO_INTRO_AFTER };
+             proIntroMaybe, PRO_INTRO_KEY, USE_KEY, PRO_INTRO_AFTER, previewTap };
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();
