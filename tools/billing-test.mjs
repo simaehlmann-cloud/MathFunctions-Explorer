@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const statuses = [], buys = [], restores = [], events = [];
 let owned = false;
-const ctx = { MFE: { licence: { PRODUCT_ID: 'pro', storeApp: () => true, owned: () => owned, setOwned(v) { const changed = owned !== v; owned = v; return changed; } } }, document: {addEventListener() {}}, CustomEvent: class {constructor(type, options) {this.type=type; this.detail=options?.detail;}}, dispatchEvent: e => events.push(e), MFEStore: {status(id, ok, fail) {statuses.push({ok,fail});}, buy(id,ok,fail) {buys.push({ok,fail});}, restore(id,ok,fail) {restores.push({ok,fail});}} };
+const ctx = { MFE: { licence: { PRODUCT_ID: 'pro', storeApp: () => true, owned: () => owned, setOwned(v) { const changed = owned !== v; owned = v; return changed; }, endPreview: () => false } }, document: {addEventListener() {}}, CustomEvent: class {constructor(type, options) {this.type=type; this.detail=options?.detail;}}, dispatchEvent: e => events.push(e), MFEStore: {status(id, ok, fail) {statuses.push({ok,fail});}, buy(id,ok,fail) {buys.push({ok,fail});}, restore(id,ok,fail) {restores.push({ok,fail});}} };
 ctx.window=ctx;
 vm.runInNewContext(readFileSync(new URL('../js/billing.js',import.meta.url),'utf8'),ctx);
 const b=ctx.MFE.billing;
